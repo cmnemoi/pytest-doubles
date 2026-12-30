@@ -37,6 +37,8 @@ class Project:
     package: str
     tests: list[str] = field(default_factory=list)
     setup: str = ""
+    options_to_build: list[str] = field(default_factory=list)
+    tag: str = ""
 
     @property
     def source(self) -> Path:
@@ -65,6 +67,11 @@ class Comparison:
             if self.without.get(name) != self.with_plugin.get(name)
         ]
 
+    @property
+    def problems(self) -> list[str]:
+        nothing_ran = [] if "passed" in self.without.values() else ["No test passes, even without the plugin."]
+        return [*nothing_ran, *self.changed]
+
 
 def main(names: list[str]) -> int:
     settings = tomllib.loads((ROOT / "tools" / "projects.toml").read_text(encoding="utf-8"))
@@ -81,7 +88,9 @@ def main(names: list[str]) -> int:
         comparison = _compare(project) if project.tests else None
         outcomes, crashes = _build_every_class(project)
         lines.append(_line_about(project, comparison, outcomes))
-        problems += [f"{name}: {problem}" for problem in [*(comparison.changed if comparison else []), *crashes]]
+        nothing_built = [] if outcomes.get("built") else ["The plugin builds no class."]
+        found = [*(comparison.problems if comparison else []), *nothing_built, *crashes]
+        problems += [f"{name}: {problem}" for problem in found]
     print("\n".join([*lines, "", *problems]))
     return 1 if problems else 0
 
@@ -92,6 +101,8 @@ def _prepare(project: Project, packages_before: str) -> None:
         _run(project, "git", "init", "--quiet")
         _run(project, "git", "fetch", "--quiet", "--depth", "1", project.repository, project.commit)
         _run(project, "git", "checkout", "--quiet", "FETCH_HEAD")
+        if project.tag:
+            _run(project, "git", "tag", "--no-sign", project.tag)
         _run(project, "uv", "venv", "--quiet", "--python", PYTHON, str(project.environment))
         install = ["uv", "pip", "install", "--quiet", "--exclude-newer", packages_before, "pytest>=9.1"]
         _run(project, *install, *project.install)
@@ -145,6 +156,7 @@ def _build_every_class(project: Project) -> tuple[dict[str, int], list[str]]:
     _pytest(
         project,
         *options,
+        *project.options_to_build,
         str(generated),
         PYTHONPATH=str(ROOT / "tools"),
         PROJECT_PACKAGE=project.package,

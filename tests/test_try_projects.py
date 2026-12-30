@@ -50,6 +50,12 @@ def test_should_notice_an_error_of_the_plugin(function: str, outcome: str) -> No
     assert _outcome_of(error) == outcome
 
 
+def test_should_not_trust_a_project_whose_tests_all_fail() -> None:
+    broken = {"shop::open": "error"}
+
+    assert Comparison(broken, broken, 1, 1).problems == ["No test passes, even without the plugin."]
+
+
 def test_should_show_the_tests_that_the_plugin_changes(tmp_path: Path) -> None:
     report = tmp_path / "tests.xml"
     report.write_text(
@@ -61,4 +67,4 @@ def test_should_show_the_tests_that_the_plugin_changes(tmp_path: Path) -> None:
         {"shop::open": "passed", "shop::close": "passed", "shop::sell": "passed"}, read_statuses(report), 1, 1
     )
 
-    assert comparison.changed == ["shop::close: passed -> failure", "shop::sell: passed -> absent"]
+    assert comparison.problems == ["shop::close: passed -> failure", "shop::sell: passed -> absent"]

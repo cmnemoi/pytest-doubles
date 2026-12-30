@@ -90,8 +90,9 @@ package = "sqlalchemy"
 use = "mathematics"
 repository = "https://github.com/sympy/sympy"
 commit = "2954edd0feaac67e886e26a9ae18f17ae8d98b78"
+tag = "sympy-0"  # It reads its version in a tag, and only the commit is downloaded.
 install = ["-e", ".", "hypothesis"]
-tests = ["sympy/logic", "sympy/sets"]
+tests = ["sympy/codegen", "sympy/logic"]
 package = "sympy"
 
 [home-assistant]
@@ -100,8 +101,11 @@ repository = "https://github.com/home-assistant/core"
 commit = "946bcd8d026fdd981d89ef097fd0aa81cdacf92c"
 install = [
   "-e", ".", "-e", "packages/pytest-homeassistant",
-  "-r", "requirements_test.txt", "-c", "homeassistant/package_constraints.txt",
+  "-r", "requirements.txt", "-r", "requirements_test.txt", "-c", "homeassistant/package_constraints.txt",
+  "ha-ffmpeg", "hassil", "home-assistant-intents", "mutagen", "numpy", "paho-mqtt", "pymicro-vad", "pyspeex-noise",
+  "pyturbojpeg",
 ]
 tests = ["-p", "no:sugar", "tests/test_core.py", "tests/helpers/test_entity.py", "tests/helpers/test_entity_registry.py"]
 package = "homeassistant.helpers"
 setup = "import homeassistant.helpers.httpx_client"
+options_to_build = ["-o", "asyncio_mode=auto"]
