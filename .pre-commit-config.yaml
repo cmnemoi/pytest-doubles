@@ -1,0 +1,31 @@
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+fail_fast: true
+repos:
+  - repo: local
+    hooks:
+      - id: format
+        name: Format the code
+        entry: mise run format
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: commit-message
+        name: Check the commit message on main
+        entry: uv run python tools/check_commit_messages.py commit
+        language: system
+        stages: [commit-msg]
+      - id: pushed-messages
+        name: Check the commit messages pushed to main
+        entry: uv run python tools/check_commit_messages.py push
+        language: system
+        stages: [pre-push]
+        always_run: true
+        pass_filenames: false
+      - id: check
+        name: Run the checks of the CI
+        entry: mise run check
+        language: system
+        stages: [pre-push]
+        always_run: true
+        pass_filenames: false

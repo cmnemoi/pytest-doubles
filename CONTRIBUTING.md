@@ -11,6 +11,7 @@ clone your fork, then run the tests:
 
 ```console
 mise trust
+mise run install
 mise run test
 ```
 
@@ -37,6 +38,9 @@ mise run format
 mise run check
 ```
 
+`mise run install` also sets up git hooks: they format the code when you commit,
+and run these checks when you push.
+
 ## Change the documentation
 
 The pages are in `docs/`. This command serves the website on your machine and
@@ -55,10 +59,12 @@ this file, draw the image again:
 mise run docs:example
 ```
 
-## Write the commit message
+## Name your pull request
 
-Follow [Conventional Commits](https://www.conventionalcommits.org/). The type
-decides what happens once your change is on `main`:
+Write what you want on your branch. The title of your pull request becomes the
+commit on `main`, so it has to follow
+[Conventional Commits](https://www.conventionalcommits.org/). Its type decides
+what happens next:
 
 | Type | Effect |
 |---|---|

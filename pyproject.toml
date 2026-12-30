@@ -32,6 +32,7 @@ Issues = "https://github.com/cmnemoi/pytest-doubles/issues"
 
 [dependency-groups]
 dev = [
+    "conventional-pre-commit>=4.5.0",
     "coverage>=7.10",
     "mypy>=1.19",
     "pygments>=2.21.1",
@@ -63,6 +64,10 @@ xfail_strict = true
 strict = true
 files = ["src", "tests", "examples", "tools"]
 mypy_path = ["examples"]
+
+[[tool.mypy.overrides]]
+module = "conventional_pre_commit.*"
+ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 120

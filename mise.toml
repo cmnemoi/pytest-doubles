@@ -1,10 +1,11 @@
 [tools]
 python = "3.14"
 uv = "latest"
+pre-commit = "latest"
 
 [tasks.install]
-description = "Install the dependencies"
-run = "uv sync --locked"
+description = "Install the dependencies and the git hooks"
+run = ["uv sync --locked", "pre-commit install"]
 
 [tasks.test]
 description = "Run the tests"
