@@ -201,7 +201,9 @@ def _how_to_write_double_of(wanted: Dependency) -> str:
 
 def _missing_value_message(factory: Callable[..., Any], name: str, annotation: Any) -> str:
     kind = "" if annotation is Parameter.empty else f": {written(annotation)}"
+    # Python keeps the text of an annotation that it cannot read.
+    reason = f", because nothing defines `{annotation}`" if isinstance(annotation, str) else ""
     return (
-        f"{factory.__name__}({name}{kind}) needs a value. "
+        f"{factory.__name__}({name}{kind}) needs a value{reason}. "
         f"Pass it with `wire({factory.__name__}, {name}=...)`, or give the whole object with a fixture."
     )

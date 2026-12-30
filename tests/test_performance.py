@@ -121,3 +121,13 @@ def test_should_find_lookalikes_in_each_test_file_outside_the_folders(pytester: 
     pytester.makepyfile(app=app, test_one=test.format(1), test_two=test.format(2))
 
     pytester.runpytest_inprocess("-p", "no:asyncio", "-o", "pythonpath=.").assert_outcomes(passed=2)
+
+
+def test_should_not_keep_the_syntax_trees_of_the_files(run: Run) -> None:
+    """Python looks at each living object again and again: thousands of trees slow down the whole test suite."""
+    app = "from __future__ import annotations\nimport typing\nif typing.TYPE_CHECKING: from nowhere import Missing\n"
+    app += "class Clock: ...\nclass Shop:\n    def __init__(self, clock: Clock, missing: Missing = None): ..."
+
+    run("def test_it(shop: Shop): ...", app=app, fakes="class FakeClock(Clock): ...").assert_outcomes(passed=1)
+
+    assert not [kept for kept in gc.get_objects() if isinstance(kept, ast.Module)]

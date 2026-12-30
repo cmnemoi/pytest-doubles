@@ -514,6 +514,26 @@ def test_it(host: Host): host.client.fetch()
     result.stdout.fnmatch_lines(["*Client.fetch was used, but Client has no test double*"])
 
 
+LAZY = "from __future__ import annotations"
+UNREADABLE_IMPORTS = """
+import typing
+if typing.TYPE_CHECKING:
+    from _typeshed import SupportsRead
+    from nowhere import Missing
+    from app import Ghost, Port
+    Alias = list[Missing]
+"""
+
+
+def test_should_only_leave_out_the_annotations_that_it_cannot_read(run: Run, pytester: pytest.Pytester) -> None:
+    source = "class Reader:\n    def __init__(self, port: Port, source: SupportsRead = None, other: Alias = None):"
+    pytester.makepyfile(reader=f"{LAZY}{UNREADABLE_IMPORTS}\n{source} self.port = port")
+
+    test = "from reader import Reader\ndef test_it(reader: Reader): assert reader.port.call() == 'A'"
+
+    run(test, fakes=fake("A")).assert_outcomes(passed=1)
+
+
 def test_should_not_wake_up_the_lazy_objects_of_a_file(run: Run) -> None:
     """The `settings` of Django read their configuration as soon as `isinstance` looks at them."""
     app = "from typing import Protocol\nclass Lazy:\n    @property\n    def __class__(self): raise OSError\n"
@@ -523,12 +543,116 @@ def test_should_not_wake_up_the_lazy_objects_of_a_file(run: Run) -> None:
     run(test, app=app, fakes=fakes, conftest="").assert_outcomes(passed=1)
 
 
+def test_should_accept_a_port_with_a_metaclass_among_its_heirs(run: Run) -> None:
+    app = f"{APP}\nclass Meta(type, Port): ..."
+    run("def test_it(port: Port): assert port.call() == 'A'", app=app, fakes=fake("A")).assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    ("line", "annotation"),
+    [
+        ("from .ports import Absent, Clock", "Clock"),
+        ("from .ports import Clock as Watch", "Watch"),
+        ("import checks.ports", "checks.ports.Clock"),
+        ("import checks.ports as ports", "ports.Clock"),
+        ("Watch = Port | None", "Watch"),
+        ("from .ports import Clock", "typing.Annotated['Clock', 'main']"),
+    ],
+)
+def test_should_read_what_is_defined_for_type_checkers(run: Run, line: str, annotation: str) -> None:
+    reader = f"import typing\nif typing.TYPE_CHECKING:\n    {line}\n"
+    reader += f"class Reader:\n    def __init__(self, port: {annotation!r}, other: 'Unknown' = None): self.port = port"
+    ports = "class Clock(Port): ..."
+    fakes = f"from checks.ports import Clock\n{fake('A', 'Clock')}"
+    test = "from checks.reader import Reader\ndef test_it(wire): assert wire(Reader).port.call() == 'A'"
+
+    run(test, ports=ports, fakes=fakes, reader=reader).assert_outcomes(passed=1)
+
+
+def test_should_say_which_name_it_cannot_read(run: Run, pytester: pytest.Pytester) -> None:
+    pytester.makepyfile(
+        reader=f"{LAZY}{UNREADABLE_IMPORTS}\nclass Reader:\n    def __init__(self, missing: Missing): ..."
+    )
+
+    result = run("from reader import Reader\ndef test_it(reader: Reader): ...")
+
+    result.stdout.fnmatch_lines(["*Reader(missing: Missing) needs a value, because nothing defines `Missing`*"])
+
+
+def test_should_leave_the_unreadable_arguments_of_a_test_to_pytest(run: Run) -> None:
+    test = f"{UNREADABLE_IMPORTS}\n@pytest.fixture\ndef number(): return 1\n"
+    test += "def test_it(number: 'Missing', port: Port): assert (number, port.call()) == (1, 'A')"
+
+    run(test, fakes=fake("A")).assert_outcomes(passed=1)
+
+
+def test_should_only_import_what_an_annotation_needs(run: Run, pytester: pytest.Pytester) -> None:
+    pytester.makepyfile(slow="raise SystemExit('imported for nothing')")
+    pytester.makepyfile(
+        reader="""
+from __future__ import annotations
+import typing
+if typing.TYPE_CHECKING:
+    import slow
+    from app import Port
+class Reader:
+    def __init__(self, port: Port): ...
+"""
+    )
+    run("from reader import Reader\ndef test_it(reader: Reader): ...").assert_outcomes(passed=1)
+
+
+def test_should_build_a_named_tuple(run: Run, pytester: pytest.Pytester) -> None:
+    pytester.makepyfile(
+        tuples="""
+from __future__ import annotations
+from typing import NamedTuple
+from app import Port
+class Pair(NamedTuple):
+    port: Port
+"""
+    )
+    test = "from tuples import Pair\ndef test_it(pair: Pair): assert pair.port.call() == 'A'"
+    run(test, fakes=fake("A")).assert_outcomes(passed=1)
+
+
+def test_should_build_a_class_without_signature(run: Run) -> None:
+    app = "class Refused(Exception): ...\nclass Shop:\n    def __init__(self, error: Refused): self.error = error"
+    run("def test_it(shop: Shop): assert not shop.error.args", app=app).assert_outcomes(passed=1)
+
+
+SINGLETONS = {
+    "metaclass": "class Once(type):\n    def __call__(cls, *args, **kwargs): return super().__call__(*args, **kwargs)\n"
+    "class Single(metaclass=Once):",
+    "new": "class Single:\n    def __new__(cls, *args, **kwargs): return super().__new__(cls)",
+}
+
+
+@pytest.mark.parametrize("kind", SINGLETONS)
+def test_should_read_the_constructor_of_a_singleton(run: Run, kind: str) -> None:
+    app = f"{APP}\n{SINGLETONS[kind]}\n    def __init__(self, port: Port): self.port = port"
+    test = "def test_it(single: Single): assert single.port.call() == 'A'"
+    run(test, app=app, fakes=fake("A")).assert_outcomes(passed=1)
+
+
+def test_should_read_what_a_constructor_passes_to_its_parent(run: Run) -> None:
+    app = """
+class Clock: ...
+class Base:
+    def __init__(self, clock: Clock, name: str = "base"): self.clock, self.name = clock, name
+class Middle(Base):
+    def __init__(self, name: str = "middle", *args, **kwargs): super().__init__(*args, name=name, **kwargs)
+class Child(Middle):
+    def __init__(self, *args, **kwargs): super().__init__(*args, **kwargs)
+class Alone(Base):
+    def __init__(self, **options): self.options = options
+"""
+    test = "def test_it(child: Child, clock: Clock, alone: Alone):\n"
+    test += "    assert (child.clock, child.name, alone.options) == (clock, 'middle', {})"
+    run(test, app=app).assert_outcomes(passed=1)
+
+
 def test_should_take_a_metaclass_for_a_plain_value(run: Run) -> None:
     app = "class Meta(type): ...\nclass Registry:\n    def __init__(self, meta: Meta): ..."
     result = run("def test_it(registry: Registry): ...", app=app)
     result.stdout.fnmatch_lines(["*Registry(meta: Meta) needs a value.*"])
-
-
-def test_should_accept_a_port_with_a_metaclass_among_its_heirs(run: Run) -> None:
-    app = f"{APP}\nclass Meta(type, Port): ..."
-    run("def test_it(port: Port): assert port.call() == 'A'", app=app, fakes=fake("A")).assert_outcomes(passed=1)

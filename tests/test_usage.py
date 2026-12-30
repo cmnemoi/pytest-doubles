@@ -2,8 +2,9 @@
 
 import sys
 import threading
+from pathlib import Path
 from types import ModuleType
-from typing import Annotated
+from typing import Annotated, Any
 
 import pytest
 from shop.adapters import SystemClock
@@ -153,8 +154,29 @@ def test_should_report_an_unknown_type_of_generated_code(wire: Wire, monkeypatch
     monkeypatch.setitem(sys.modules, "generated", generated)
     exec("def build(port: 'Unknown'): ...", vars(generated))
 
-    with pytest.raises(NameError, match="Unknown"):
+    with pytest.raises(MissingValue, match="nothing defines `Unknown`"):
         wire(vars(generated)["build"])
+
+
+def test_should_report_an_unknown_type_of_a_compiled_module(
+    wire: Wire, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    compiled = ModuleType("compiled")
+    compiled.__file__ = str(tmp_path / "compiled.so")
+    tmp_path.joinpath("compiled.so").write_bytes(b"\x7fELF\x00")
+    monkeypatch.setitem(sys.modules, "compiled", compiled)
+    exec("def build(port: 'Unknown'): ...", vars(compiled))
+
+    with pytest.raises(MissingValue, match="nothing defines `Unknown`"):
+        wire(vars(compiled)["build"])
+
+
+def test_should_report_an_unknown_type_of_a_function_without_module(wire: Wire) -> None:
+    scope: dict[str, Any] = {"__name__": "never_imported"}
+    exec("def build(port: 'Unknown'): ...", scope)
+
+    with pytest.raises(MissingValue, match="nothing defines `Unknown`"):
+        wire(scope["build"])
 
 
 def test_should_use_a_dummy_for_a_class_of_generated_code(wire: Wire, monkeypatch: pytest.MonkeyPatch) -> None:

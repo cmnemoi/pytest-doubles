@@ -7,7 +7,7 @@ import typing
 from collections.abc import Callable
 from typing import Any
 
-from pytest_doubles._annotations import CLASSES_KEPT, annotated_names_of, hints_of, signature_of
+from pytest_doubles._annotations import CATCH_ALL, CLASSES_KEPT, annotated_names_of, hints_of, signature_of
 
 USED_BY_SYNTAX = frozenset(
     f"__{name}__"
@@ -17,7 +17,6 @@ USED_BY_SYNTAX = frozenset(
     )
 )
 
-_CATCH_ALL = {inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD}
 _UNIONS = (typing.Union, types.UnionType)
 
 Specialize = Callable[[Any], Any]
@@ -71,14 +70,14 @@ def set_by_constructor(cls: type) -> tuple[str, ...]:
 
 def _accepts_same_calls(offered: Callable[..., Any], expected: Callable[..., Any]) -> bool:
     accepted, passed = _parameters(offered), _parameters(expected)
-    if {parameter.kind for parameter in accepted.values()} >= _CATCH_ALL:
+    if {parameter.kind for parameter in accepted.values()} >= CATCH_ALL:
         return True
     extra = [parameter for name, parameter in accepted.items() if name not in passed]
     return passed.keys() <= accepted.keys() and all(map(_is_optional, extra))
 
 
 def _is_optional(parameter: inspect.Parameter) -> bool:
-    return parameter.default is not parameter.empty or parameter.kind in _CATCH_ALL
+    return parameter.default is not parameter.empty or parameter.kind in CATCH_ALL
 
 
 def _parameters(function: Callable[..., Any]) -> dict[str, inspect.Parameter]:
@@ -87,10 +86,7 @@ def _parameters(function: Callable[..., Any]) -> dict[str, inspect.Parameter]:
 
 
 def _has_fitting_types(offered: Callable[..., Any], expected: Callable[..., Any], specialize: Specialize) -> bool:
-    try:
-        given, wanted = hints_of(offered), hints_of(expected)
-    except NameError:
-        return True
+    given, wanted = hints_of(offered), hints_of(expected)
     pairs = {name: (specialize(wanted[name]), given[name]) for name in wanted.keys() & given.keys()}
     # A double may accept more than its port, and return something more precise.
     return all(

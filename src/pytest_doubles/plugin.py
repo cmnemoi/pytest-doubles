@@ -109,11 +109,7 @@ def _is_conftest(plugin: object) -> TypeGuard[types.ModuleType]:
 
 
 def _asked_by(function: Callable[..., Any]) -> dict[str, Dependency]:
-    try:
-        hints = hints_of(function)
-    except NameError:
-        return {}
-    dependencies = {name: _type_asked_by(hint) for name, hint in hints.items() if name != "return"}
+    dependencies = {name: _type_asked_by(hint) for name, hint in hints_of(function).items() if name != "return"}
     return {name: wanted for name, wanted in dependencies.items() if wanted}
 
 

@@ -29,8 +29,6 @@ class Dependency:
     def of(cls, annotation: Any) -> "Dependency | None":
         """The dependency behind an annotation, or None for a plain value (`int`, `Path`, `list[str]`...)."""
         origin = typing.get_origin(annotation)
-        if origin is typing.Annotated:
-            return cls.of(typing.get_args(annotation)[0])
         if origin in (typing.Union, types.UnionType):
             options = [option for option in typing.get_args(annotation) if option is not types.NoneType]
             return cls.of(options[0]) if len(options) == 1 else None

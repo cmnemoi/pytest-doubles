@@ -12,11 +12,6 @@ becomes = ["sys.version_info > (3, 14)"]
 reason = "`sys.version_info` has five parts, so it never equals (3, 14)."
 
 [[accepted]]
-code = "sys.version_info < (3, 14)"
-becomes = ["sys.version_info <= (3, 14)"]
-reason = "`sys.version_info` has five parts, so it never equals (3, 14)."
-
-[[accepted]]
 code = '"_is_protocol", False'
 becomes = ['"_is_protocol", None']
 place = "pytest_doubles._protocols.is_protocol"
