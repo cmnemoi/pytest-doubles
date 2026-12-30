@@ -7,6 +7,7 @@ import sys
 import typing
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 
@@ -49,7 +50,7 @@ def _annotated_function_of(factory: Callable[..., Any]) -> Callable[..., Any]:
 
 def _hints_with_type_checking_imports(function: Callable[..., Any]) -> dict[str, Any]:
     function = inspect.unwrap(function)
-    names = _type_checking_names(function.__module__)
+    names = _type_checking_names(sys.modules[function.__module__])
     if sys.version_info < (3, 14):
         return typing.get_type_hints(function, localns=names)  # pragma: no cover (Python 3.13 and older)
     # Annotations are lazy since 3.14: evaluating them fails before any extra name can be given.
@@ -59,10 +60,9 @@ def _hints_with_type_checking_imports(function: Callable[..., Any]) -> dict[str,
 
 
 @functools.cache
-def _type_checking_names(module_name: str) -> dict[str, Any]:
+def _type_checking_names(module: ModuleType) -> dict[str, Any]:
     """What the `if TYPE_CHECKING:` blocks of a module import. Once everything is loaded, they can run."""
-    module = sys.modules[module_name]
-    names: dict[str, Any] = {"__name__": module_name, "__package__": module.__package__}
+    names: dict[str, Any] = {"__name__": module.__name__, "__package__": module.__package__}
     if file := getattr(module, "__file__", None):
         for node in ast.parse(Path(file).read_text(encoding="utf-8")).body:
             if isinstance(node, ast.If) and ast.unparse(node.test).split(".")[-1] == "TYPE_CHECKING":
