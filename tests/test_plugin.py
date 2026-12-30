@@ -65,7 +65,7 @@ def test_should_accept_a_variant_that_repeats_its_port(run: Run) -> None:
 
 
 def test_should_look_for_fakes_in_the_configured_folders(run: Run, pytester: pytest.Pytester) -> None:
-    pytester.makeini("[pytest]\ntestpaths = tests\npythonpath = .\ndoubles_fakes = doubles")
+    pytester.makeini("[pytest]\ntestpaths = checks\npythonpath = .\ndoubles_fakes = doubles")
     pytester.mkdir("doubles").joinpath("shared.py").write_text("from app import Port\n" + fake("Shared"))
 
     run("def test_it(port: Port): assert port.call() == 'Shared'").assert_outcomes(passed=1)
@@ -186,7 +186,7 @@ def test_used(host: Host): host.plugins.register(1)
 
 def test_should_not_take_an_installed_library_for_the_project(run: Run, pytester: pytest.Pytester) -> None:
     """`uv run --with` adds a second `site-packages` folder, which `sysconfig` does not know."""
-    pytester.makeini("[pytest]\ntestpaths = tests\npythonpath = . overlay/site-packages")
+    pytester.makeini("[pytest]\ntestpaths = checks\npythonpath = . overlay/site-packages")
     installed = pytester.mkdir("overlay") / "site-packages"
     installed.mkdir()
     installed.joinpath("library.py").write_text("class Client:\n    def fetch(self): return 'real'")

@@ -47,13 +47,14 @@ def test_should_find_a_fake_by_its_members(run: Run) -> None:
 
 
 def test_should_share_it_with_the_test(run: Run) -> None:
-    test = "from tests.fakes import FakeUsers\ndef test_it(service: Service, u: FakeUsers): assert service.users is u"
+    test = "from checks.fakes import FakeUsers\ndef test_it(service: Service, u: FakeUsers): assert service.users is u"
     run(test, app=APP, fakes=USERS).assert_outcomes(passed=1)
 
 
 def test_should_use_the_variant_asked_in_the_signature(run: Run) -> None:
     fakes = USERS + USERS.replace("FakeUsers", "OtherUsers")
-    test = "from tests.fakes import OtherUsers\ndef test_it(service: Service, u: OtherUsers): assert service.users is u"
+    test = "from checks.fakes import OtherUsers\n"
+    test += "def test_it(service: Service, users: OtherUsers): assert service.users is users"
     run(test, app=APP, fakes=fakes).assert_outcomes(passed=1)
 
 

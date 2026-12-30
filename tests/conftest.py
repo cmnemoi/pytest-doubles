@@ -35,16 +35,17 @@ class Run(Protocol):
 
 @pytest.fixture
 def run(pytester: pytest.Pytester) -> Run:
-    pytester.makeini("[pytest]\ntestpaths = tests\npythonpath = .\naddopts = -p no:asyncio")
-    tests = pytester.mkpydir("tests")
+    pytester.makeini("[pytest]\ntestpaths = checks\npythonpath = .")
+    # Not "tests": this package is already loaded, and the project under test runs in the same process.
+    checks = pytester.mkpydir("checks")
 
     def run(test: str, app: str = APP, **files: str) -> pytest.RunResult:
         pytester.makepyfile(app=app)
         for name, content in {"test_it": test, **files}.items():
-            file = tests / f"{name.replace('__', '/')}.py"
+            file = checks / f"{name.replace('__', '/')}.py"
             file.parent.mkdir(exist_ok=True)
             file.parent.joinpath("__init__.py").touch()
             file.write_text(f"import pytest\nfrom app import *\n{content}")
-        return pytester.runpytest_subprocess()
+        return pytester.runpytest_inprocess("-p", "no:asyncio")
 
     return run
