@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.3 (2026-12-30)
+
+### Bug Fixes
+
+- Ask to choose between doubles only when the code uses one
+  ([`3018a18`](https://github.com/cmnemoi/pytest-doubles/commit/3018a189b490ed8c2f1802d6c842bd5496eb2ef7))
+
+
 ## v0.2.2 (2026-12-30)
 
 ### Bug Fixes
