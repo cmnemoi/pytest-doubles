@@ -54,7 +54,8 @@ def _hints_with_type_checking_imports(function: Callable[..., Any]) -> dict[str,
         return typing.get_type_hints(function, localns=names)  # pragma: no cover (Python 3.13 and older)
     # Annotations are lazy since 3.14: evaluating them fails before any extra name can be given.
     scope = {**getattr(function, "__globals__", {}), **names}
-    return {name: eval(source, scope) for name, source in _raw_annotations(function).items()}
+    # The source comes from a module that Python has already run.
+    return {name: eval(source, scope) for name, source in _raw_annotations(function).items()}  # noqa: S307
 
 
 @functools.cache
@@ -65,7 +66,8 @@ def _type_checking_names(module_name: str) -> dict[str, Any]:
     if file := getattr(module, "__file__", None):
         for node in ast.parse(Path(file).read_text(encoding="utf-8")).body:
             if isinstance(node, ast.If) and ast.unparse(node.test).split(".")[-1] == "TYPE_CHECKING":
-                exec(compile(ast.Module(node.body, []), file, "exec"), names)
+                # The rest of this module has already run.
+                exec(compile(ast.Module(node.body, []), file, "exec"), names)  # noqa: S102
     return names
 
 
