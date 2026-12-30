@@ -23,8 +23,11 @@ class Service:
         try: self.port.call()
         except Exception: return "hidden"
 
-class Sealed(ABC):
-    def __init_subclass__(cls): raise TypeError("sealed")
+class NoHeir(type(ABC)):
+    def __new__(cls, name, bases, body):
+        if any(isinstance(base, NoHeir) for base in bases): raise TypeError("sealed")
+        return super().__new__(cls, name, bases, body)
+class Sealed(ABC, metaclass=NoHeir):
     @abstractmethod
     def call(self): ...
 """

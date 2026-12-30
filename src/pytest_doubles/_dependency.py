@@ -33,7 +33,7 @@ class Dependency:
             options = [option for option in typing.get_args(annotation) if option is not types.NoneType]
             return cls.of(options[0]) if len(options) == 1 else None
         wanted = origin or annotation
-        if not isinstance(wanted, type) or _is_plain_value(wanted):
+        if not isinstance(wanted, type) or is_plain_value(wanted):
             return None
         return cls(wanted, typing.get_args(annotation))
 
@@ -107,7 +107,7 @@ def resolved(file: str | Path) -> Path:
     return Path(file).resolve()
 
 
-def _is_plain_value(cls: type) -> bool:
+def is_plain_value(cls: type) -> bool:
     is_standard = cls.__module__.split(".")[0] in sys.stdlib_module_names
     return is_standard or issubclass(cls, enum.Enum | type) or typing.is_typeddict(cls)
 

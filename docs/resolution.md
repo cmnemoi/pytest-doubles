@@ -24,6 +24,8 @@ You do not declare the dependencies that a test never uses. The plugin fills the
 
 A dummy never invents an answer. If the code calls it, the test fails and names the method.
 
+It does not run the code of its class either: the operators, the private methods and the methods that a client makes up with `__getattr__` fail too. You can still print a dummy, compare it, and read the constants of its class, such as `CURRENCY = "EUR"`. One exception: if the class has a metaclass, Python runs it to create the dummy.
+
 ## Mocks
 
 `mailer: Mock` stands for the class of the parameter named `mailer`, in the constructors that the test needs. The mock then counts as an argument of the test with that class.
