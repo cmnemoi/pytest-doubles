@@ -1,14 +1,13 @@
 import functools
-import inspect
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from pathlib import Path
 from types import ModuleType
 from typing import Any, TypeVar
 
 from pytest_doubles._dependency import Dependency, file_of, resolved
 from pytest_doubles._errors import AmbiguousDouble
-from pytest_doubles._protocols import is_protocol, members_of, names_of
+from pytest_doubles._protocols import is_port, is_protocol, members_of, names_of
 from pytest_doubles._sources import holds_tests, import_heirs_of, import_lookalikes_of
 
 Instance = TypeVar("Instance")
@@ -91,7 +90,7 @@ class Doubles:
 
     def _is_visible(self, cls: type) -> bool:
         file = file_of(cls)
-        if file is None or not self._is_test_file(file) or "<locals>" in cls.__qualname__ or inspect.isabstract(cls):
+        if file is None or not self._is_test_file(file) or "<locals>" in cls.__qualname__ or is_port(cls):
             return False
         if file.name == "conftest.py":
             return self.test_file.is_relative_to(file.parent)
@@ -122,7 +121,8 @@ def _main_doubles_among(candidates: list[Dependency]) -> list[Dependency]:
 
 
 def _all_heirs_of(cls: type) -> list[type]:
-    subclasses: Callable[[], list[type]] = cls.__subclasses__
-    heirs = dict.fromkeys(heir for child in subclasses() for heir in (child, *_all_heirs_of(child)))
+    # `cls.__subclasses__()` fails if an heir is a metaclass.
+    subclasses: list[type] = type.__subclasses__(cls)
+    heirs = dict.fromkeys(heir for child in subclasses for heir in (child, *_all_heirs_of(child)))
     # `@dataclass(slots=True)` creates a second class: keep the one its module exposes.
     return [heir for heir in heirs if getattr(sys.modules.get(heir.__module__), heir.__name__, heir) is heir]

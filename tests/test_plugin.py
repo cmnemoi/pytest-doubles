@@ -521,3 +521,14 @@ def test_should_not_wake_up_the_lazy_objects_of_a_file(run: Run) -> None:
     fakes = "class Fake:\n    def call(self): return 'A'"
     test = "def test_it(port: Port): assert port.call() == 'A'"
     run(test, app=app, fakes=fakes, conftest="").assert_outcomes(passed=1)
+
+
+def test_should_take_a_metaclass_for_a_plain_value(run: Run) -> None:
+    app = "class Meta(type): ...\nclass Registry:\n    def __init__(self, meta: Meta): ..."
+    result = run("def test_it(registry: Registry): ...", app=app)
+    result.stdout.fnmatch_lines(["*Registry(meta: Meta) needs a value.*"])
+
+
+def test_should_accept_a_port_with_a_metaclass_among_its_heirs(run: Run) -> None:
+    app = f"{APP}\nclass Meta(type, Port): ..."
+    run("def test_it(port: Port): assert port.call() == 'A'", app=app, fakes=fake("A")).assert_outcomes(passed=1)

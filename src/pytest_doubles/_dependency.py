@@ -111,7 +111,7 @@ def resolved(file: str | Path) -> Path:
 
 def _is_plain_value(cls: type) -> bool:
     is_standard = cls.__module__.split(".")[0] in sys.stdlib_module_names
-    return is_standard or issubclass(cls, enum.Enum) or typing.is_typeddict(cls)
+    return is_standard or issubclass(cls, enum.Enum | type) or typing.is_typeddict(cls)
 
 
 def _type_variables(cls: type) -> tuple[Any, ...]:

@@ -171,3 +171,12 @@ def test_should_notice_a_missing_attribute(run: Run, declared: str) -> None:
 def test_should_see_attributes_set_by_the_constructor(run: Run) -> None:
     fakes = "class F:\n def __init__(self): self.address = 'me'\n async def send(self, body: str) -> None: ..."
     run("def test_it(sender: Sender): assert sender.address == 'me'", app=APP, fakes=fakes).assert_outcomes(passed=1)
+
+
+def test_should_not_take_a_protocol_of_the_tests_for_its_own_double(run: Run) -> None:
+    ports = "from typing import Protocol\nclass Finder(Protocol):\n    def find(self): ...\n"
+    ports += (
+        "class Better(Finder, Protocol): ...\nclass Shop:\n    def __init__(self, finder: Finder): self.finder = finder"
+    )
+    result = run("from checks.ports import *\ndef test_it(shop: Shop): shop.finder.find()", ports=ports)
+    result.stdout.fnmatch_lines(["*Finder.find was used, but Finder has no test double*"])
