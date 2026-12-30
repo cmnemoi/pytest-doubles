@@ -38,6 +38,7 @@ as functions named `test_should_...`, without classes.
 | `tests/test_performance.py` | searches that must not run again at each test |
 | `tests/test_documentation.py` | the projects shown on the website |
 | `tests/test_mutants.py` | the check of the mutation tests |
+| `tests/test_try_projects.py` | the report on open source projects |
 
 ## Before you push
 
@@ -68,6 +69,24 @@ ways to answer:
 `mise run install` also sets up git hooks. When you commit, they format the code
 and check the spelling, the configuration files and the workflows. When you push,
 they run these checks.
+
+## Try the plugin on real projects
+
+Real code has shapes that no one thinks of in a test. After a change in the way
+the plugin reads a project, try it on those of `tools/projects.toml`, from an
+example of 1,500 lines to Home Assistant and its 4.8 million lines:
+
+```console
+mise run test:projects click httpx
+```
+
+The command runs the tests of each project with and without the plugin, which
+must change nothing. It then asks the plugin for each class of the project: it
+builds the class, or says why it cannot. Any other error is a bug to fix here.
+
+This runs the code of these projects on your machine. The workflow *Open source
+projects* does it on GitHub instead: start it from the *Actions* tab. No release
+waits for it.
 
 ## Change the documentation
 

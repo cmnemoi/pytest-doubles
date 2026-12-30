@@ -1,0 +1,107 @@
+# Open source projects of various sizes and uses, for `mise run test:projects`.
+# Each one is pinned: a new difference comes from pytest-doubles, not from the project.
+
+# Ignore the packages published later.
+packages_before = "2026-12-29"
+
+[architecture-patterns]
+use = "the example application of the book Architecture Patterns with Python"
+repository = "https://github.com/cosmicpython/code"
+commit = "14c84797ffa77255d53cf1a02fe6aafda2b68aeb"
+install = ["-e", "src", "flask", "sqlalchemy", "redis", "requests", "tenacity", "psycopg[binary]"]
+tests = ["tests/unit"]
+package = "allocation"
+
+[click]
+use = "command lines"
+repository = "https://github.com/pallets/click"
+commit = "fb0a8e1a6283e5267478120a6cc0a01909fff3b0"
+install = ["-e", ".", "--group", "tests"]
+tests = ["tests"]
+package = "click"
+
+[httpx]
+use = "HTTP client"
+repository = "https://github.com/encode/httpx"
+commit = "e347fb5e93b91f7cf63a575f595f33db8d90fe20"
+install = ["-e", ".[brotli,cli,http2,socks,zstd]", "chardet", "cryptography", "trio", "trustme", "uvicorn"]
+tests = ["tests"]
+package = "httpx"
+
+[poetry]
+use = "package manager"
+repository = "https://github.com/python-poetry/poetry"
+commit = "65da42f39f383eb2fe651a323fd3cd86e09e5ca7"
+install = ["-e", ".", "--group", "test", "--group", "dev"]
+tests = ["-n", "0", "tests/config", "tests/packages", "tests/puzzle", "tests/repositories", "tests/utils"]
+package = "poetry"
+
+[scrapy]
+use = "asynchronous crawler"
+repository = "https://github.com/scrapy/scrapy"
+commit = "686e4eb6b65b1a3507141a6592f6bdffa7b14576"
+install = [
+  "-e", ".[bpython,httpx,robotparser,socks,twisted-http2]",
+  "attrs", "pexpect", "psutil", "pyftpdlib", "pygments", "sybil", "testfixtures",
+  "pytest-rerunfailures", "pytest-timeout", "pytest-twisted", "pytest-xdist",
+]
+tests = ["tests/test_settings", "tests/test_scheduler.py", "tests/test_selector.py", "tests/test_spidermiddleware_referer.py"]
+package = "scrapy"
+
+[litestar]
+use = "web framework with dependency injection"
+repository = "https://github.com/litestar-org/litestar"
+commit = "2e98f107c65bcc592ab5457d45b1affd4fae253d"
+install = ["-e", ".[full]", "--group", "test", "--group", "dev"]
+tests = ["-W", "ignore", "tests/unit/test_di", "tests/unit/test_handlers", "tests/unit/test_kwargs", "tests/unit/test_openapi"]
+package = "litestar"
+
+[fastapi]
+use = "web framework"
+repository = "https://github.com/fastapi/fastapi"
+commit = "e4c8bff1a9c7daf0ab72af670dc0cbcc64296e99"
+install = ["-e", ".[all]", "--group", "tests"]
+tests = ["tests", "--ignore=tests/test_tutorial", "-k", "annotated or dependency or openapi or security"]
+package = "fastapi"
+
+[django]
+use = "web framework, whose tests do not run with pytest"
+repository = "https://github.com/django/django"
+commit = "f0c5318930dc1e3ec43fbba909c98e943210189c"
+install = ["-e", "."]
+package = "django"
+setup = """
+import django
+from django.conf import settings
+apps = ["admin", "auth", "contenttypes", "messages", "sessions"]
+settings.configure(INSTALLED_APPS=[f"django.contrib.{app}" for app in apps])
+django.setup()
+"""
+
+[sqlalchemy]
+use = "database toolkit, with many generic classes"
+repository = "https://github.com/sqlalchemy/sqlalchemy"
+commit = "874ceacca36be4e50de0aa85d17ea7d4c5d24b53"
+install = ["-e", ".", "--group", "tests", "--group", "tests-sqlite-asyncio"]
+tests = ["test/typing", "test/sql/test_compiler.py", "test/sql/test_selectable.py", "test/orm/test_mapper.py"]
+package = "sqlalchemy"
+
+[sympy]
+use = "mathematics"
+repository = "https://github.com/sympy/sympy"
+commit = "2954edd0feaac67e886e26a9ae18f17ae8d98b78"
+install = ["-e", ".", "hypothesis"]
+tests = ["sympy/logic", "sympy/sets"]
+package = "sympy"
+
+[home-assistant]
+use = "application of 4.8 million lines"
+repository = "https://github.com/home-assistant/core"
+commit = "946bcd8d026fdd981d89ef097fd0aa81cdacf92c"
+install = [
+  "-e", ".", "-e", "packages/pytest-homeassistant",
+  "-r", "requirements_test.txt", "-c", "homeassistant/package_constraints.txt",
+]
+tests = ["-p", "no:sugar", "tests/test_core.py", "tests/helpers/test_entity.py", "tests/helpers/test_entity_registry.py"]
+package = "homeassistant.helpers"
+setup = "import homeassistant.helpers.httpx_client"

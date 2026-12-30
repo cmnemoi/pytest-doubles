@@ -25,6 +25,10 @@ run = [
 description = "Break the code in many ways, and fail if the tests do not notice (5 minutes)"
 run = ["uv run --group mutation mutmut run", "uv run --group mutation python -m tools.check_mutants"]
 
+[tasks."test:projects"]
+description = "Try the plugin on open source projects: all of them (15 minutes), or those you name"
+run = "uv run python -m tools.try_projects"
+
 [tasks.lint]
 description = "Run the checks of .pre-commit-config.yaml on every file"
 run = "prek run --all-files --show-diff-on-failure"

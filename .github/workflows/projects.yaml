@@ -1,0 +1,49 @@
+# Slow, and not needed to publish: start it by hand from the Actions tab, before or after a risky change.
+name: Open source projects
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  list:
+    name: List the projects
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      projects: ${{ steps.list.outputs.projects }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - id: list
+        run: echo "projects=$(uv run --locked python -m tools.try_projects --list)" >> "$GITHUB_OUTPUT"
+
+  try:
+    name: ${{ matrix.project }}
+    needs: list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.list.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: Run its tests with and without the plugin, then build each class
+        env:
+          PROJECT: ${{ matrix.project }}
+        shell: bash # Fails if the first command of a pipe does.
+        run: uv run --locked python -m tools.try_projects "$PROJECT" | tee -a "$GITHUB_STEP_SUMMARY"
