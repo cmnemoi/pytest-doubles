@@ -1,7 +1,7 @@
 """Checks that the commits that reach `main` follow Conventional Commits. Other branches are free.
 
 check_commit_messages.py commit FILE    the message being written, if the current branch is `main`
-check_commit_messages.py push           the commits that pre-commit is about to push to `main`
+check_commit_messages.py push           the commits that prek is about to push to `main`
 check_commit_messages.py title TITLE    the title of a pull request, which becomes the commit
 """
 
