@@ -1,4 +1,4 @@
-"""Stand-ins for missing fakes: they have the right type, and fail as soon as they are used."""
+"""Dummies fill the parameters that a test never uses: they have the right type, and fail as soon as they are used."""
 
 import inspect
 import types
@@ -19,9 +19,11 @@ _USABLE = {
 }
 
 
-def refusal_of(cls: type, refuse: Refuse) -> Any:
+def dummy_of(cls: type, refuse: Refuse) -> Any:
     try:
-        return types.new_class(f"No{cls.__name__}", (cls,), exec_body=lambda body: body.update(_members(cls, refuse)))()
+        return types.new_class(
+            f"Dummy{cls.__name__}", (cls,), exec_body=lambda body: body.update(_members(cls, refuse))
+        )()
     except Exception:  # The class cannot be inherited from: final, unusual metaclass...
         return _Opaque(refuse)
 

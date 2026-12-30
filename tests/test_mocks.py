@@ -59,6 +59,19 @@ def test_should_replace_the_type_in_the_whole_graph(run: Run, arguments: str) ->
     run(test, app=APP, fakes=TWO_FAKES).assert_outcomes(passed=1)
 
 
+def test_should_find_the_name_in_a_graph_that_shares_objects(run: Run) -> None:
+    app = f"""{APP}
+class Left:
+    def __init__(self, service: Service): self.service = service
+class Right:
+    def __init__(self, service: Service, retries: int = 3): self.service = service
+class Top:
+    def __init__(self, left: Left, right: Right): self.left, self.right = left, right
+"""
+    test = "from unittest.mock import Mock\ndef test_it(top: Top, port: Mock): assert top.left.service.port is port"
+    run(test, app=app).assert_outcomes(passed=1)
+
+
 def test_should_give_the_mock_of_a_fixture_to_the_code(run: Run) -> None:
     test = """
 from unittest.mock import Mock

@@ -85,9 +85,11 @@ def _has_fitting_types(offered: Callable[..., Any], expected: Callable[..., Any]
     except NameError:
         return True
     pairs = {name: (specialize(hint), given.get(name, Any)) for name, hint in wanted.items()}
-    expected_return, fake_return = pairs.pop("return", (Any, Any))
-    # A fake may accept more than its port, and return something more precise.
-    return _fits(fake_return, expected_return) and all(_fits(hint, fake_hint) for hint, fake_hint in pairs.values())
+    expected_return, double_return = pairs.pop("return", (Any, Any))
+    # A double may accept more than its port, and return something more precise.
+    return _fits(double_return, expected_return) and all(
+        _fits(hint, double_hint) for hint, double_hint in pairs.values()
+    )
 
 
 def _fits(narrow: Any, wide: Any) -> bool:

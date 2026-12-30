@@ -7,9 +7,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from pytest_doubles import AmbiguousFake, DoublesError, MissingFake
+from pytest_doubles import AmbiguousDouble, DoublesError, MissingDouble
 from pytest_doubles._dependency import Dependency
-from pytest_doubles._fakes import Fakes
+from pytest_doubles._doubles import Doubles
 from pytest_doubles._protocols import satisfies
 from pytest_doubles._wiring import Wiring
 
@@ -48,7 +48,7 @@ def application(graph: Graph) -> list[type]:
 
 
 def new_wiring() -> Wiring:
-    return Wiring(Fakes(roots=(), test_file=Path(__file__).resolve()), given=lambda _: [])
+    return Wiring(Doubles(roots=(), test_file=Path(__file__).resolve()), given=lambda _: [])
 
 
 @st.composite
@@ -93,7 +93,7 @@ def test_should_choose_the_ancestor_of_all_the_fakes_or_ask(parents: list[int]) 
     if inherited.count(0) == 1:
         assert type(new_wiring().get(port)).__name__ == "Fake1"
     else:
-        with pytest.raises(AmbiguousFake):
+        with pytest.raises(AmbiguousDouble):
             new_wiring().get(port)
 
 
@@ -141,7 +141,7 @@ def test_should_name_the_member_of_a_missing_fake(kinds: list[str], parent: str)
 
     assert port.LIMIT == 3
     for position, kind in enumerate(kinds):
-        with pytest.raises(MissingFake, match=rf"^Port\.member_{position} was used"):
+        with pytest.raises(MissingDouble, match=rf"^Port\.member_{position} was used"):
             eval(MEMBERS[kind].format(port="port", name=f"member_{position}"))
-    with pytest.raises(MissingFake, match=r"^Port\._hidden was used"):
+    with pytest.raises(MissingDouble, match=r"^Port\._hidden was used"):
         port._hidden()

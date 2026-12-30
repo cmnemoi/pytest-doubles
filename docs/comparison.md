@@ -1,12 +1,14 @@
 # Compared with mocks, fixtures and containers
 
-pytest-doubles makes hand-written fakes cheaper to use. If you have no fakes and do not want any, it brings you nothing.
+pytest-doubles builds the class you test and passes it your test doubles: fakes you wrote, or mocks. If your tests already build their objects in one line, it brings you little.
 
 ## `unittest.mock`
 
 A mock replaces an object and records the calls it receives. Your tests then describe which methods your code calls, and with which arguments. A fake is a small working implementation, so your tests check what happened: a mail is in the outbox.
 
-You write and maintain fakes yourself. In exchange, one fake serves many tests. Both can live in the same suite.
+You write and maintain fakes yourself. In exchange, one fake serves many tests.
+
+The plugin accepts both. It uses your fakes by default, and [a mock when the test asks for one](change-a-double.md#use-a-mock). We recommend fakes: a test that lists the calls of your code breaks when you reorganise that code.
 
 ## Pytest fixtures
 

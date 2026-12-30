@@ -23,7 +23,7 @@ def import_heirs_of(name: str, roots: tuple[Path, ...]) -> None:
 
 def import_lookalikes_of(members: set[str], roots: tuple[Path, ...]) -> None:
     """Import the files where a class defines a method with one of these names."""
-    for file in _fake_files(roots):
+    for file in _double_files(roots):
         classes = [node for node in ast.walk(_parse(file)) if isinstance(node, ast.ClassDef)]
         if any(getattr(statement, "name", None) in members for node in classes for statement in node.body):
             _import_file(file)
@@ -31,7 +31,7 @@ def import_lookalikes_of(members: set[str], roots: tuple[Path, ...]) -> None:
 
 @functools.cache
 def holds_tests(file: Path) -> bool:
-    """Whether a file defines tests. Its name is not enough: `test_doubles.py` may only hold fakes."""
+    """Whether a file defines tests. Its name is not enough: `test_doubles.py` may only hold doubles."""
     nodes = ast.walk(_parse(file))
     functions = [node for node in nodes if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
     return any(function.name.startswith("test") for function in functions)
@@ -40,14 +40,14 @@ def holds_tests(file: Path) -> bool:
 @functools.cache
 def _heirs_by_parent(roots: tuple[Path, ...]) -> defaultdict[str, list[tuple[str, Path]]]:
     heirs: defaultdict[str, list[tuple[str, Path]]] = defaultdict(list)
-    for file in _fake_files(roots):
+    for file in _double_files(roots):
         for heir, parent in _inheritances_in(_parse(file)):
             heirs[parent].append((heir, file))
     return heirs
 
 
 @functools.cache
-def _fake_files(roots: tuple[Path, ...]) -> list[Path]:
+def _double_files(roots: tuple[Path, ...]) -> list[Path]:
     files = [file for root in roots for file in sorted(root.rglob("*.py"))]
     return [file for file in files if file.name != "conftest.py" and not holds_tests(file)]
 

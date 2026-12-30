@@ -6,7 +6,7 @@ body:
     id: example
     attributes:
       label: Smallest example that shows the problem
-      description: The class under test, its fake, and the test.
+      description: The class under test, its test doubles, and the test.
       render: python
     validations:
       required: true

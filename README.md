@@ -14,7 +14,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/cmnemoi/pytest-doubles/blob/main/LICENSE)
 
 A [pytest](https://docs.pytest.org/) plugin that builds the object you want to
-test and passes it the fakes you wrote.
+test and passes it your test doubles.
 
 ![A test before and after the plugin. Before, it creates the clock, the mailer, the welcome message and the sign-up by hand. After, it asks for the sign-up and the mailer in its signature.](https://github.com/cmnemoi/pytest-doubles/raw/main/docs/assets/example.svg)
 
@@ -29,7 +29,7 @@ uv add --dev pytest-doubles
 
 ## Documentation
 
-- [Change a fake for one test](https://pytest-doubles.cmnemoi.com/change-a-fake/)
+- [Change a test double for one test](https://pytest-doubles.cmnemoi.com/change-a-double/), or use a mock
 - [How arguments are resolved](https://pytest-doubles.cmnemoi.com/resolution/), and the known limits
 - [Compared with mocks, fixtures and containers](https://pytest-doubles.cmnemoi.com/comparison/)
 

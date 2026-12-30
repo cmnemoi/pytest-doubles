@@ -25,9 +25,9 @@ def test_should_fail_even_if_the_code_hides_the_missing_fake(run: Run) -> None:
     result.assert_outcomes(failed=1)
     result.stdout.fnmatch_lines(
         [
-            "Port.call was used, but Port has no fake. Write a class that inherits from Port in your tests*",
+            "Port.call was used, but Port has no test double. Write a class that inherits from Port in your tests*",
             "*pytest-doubles wiring*",
-            "Port: NoPort",
+            "Port: DummyPort",
             "Service.now = print (real default, kept)",
         ]
     )
@@ -53,7 +53,7 @@ def test_should_refuse_any_use_of_a_missing_fake(run: Run, use: str, member: str
     result = run(f"def test_it(port: Port):\n    assert isinstance(port, Port)\n    {use}")
 
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines([f"*Port.{member} was used, but Port has no fake*"])
+    result.stdout.fnmatch_lines([f"*Port.{member} was used, but Port has no test double*"])
 
 
 @pytest.mark.parametrize(("use", "message"), [("sealed.call()", "Sealed.call"), ("sealed()", "Sealed.__call__")])
@@ -61,13 +61,13 @@ def test_should_refuse_a_port_that_cannot_have_heirs(run: Run, use: str, message
     result = run(f"def test_it(sealed: Sealed):\n    assert not hasattr(sealed, '__len__')\n    {use}")
 
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines([f"*{message} was used, but Sealed has no fake*"])
+    result.stdout.fnmatch_lines([f"*{message} was used, but Sealed has no test double*"])
 
 
 def test_should_ask_to_choose_between_unrelated_fakes(run: Run) -> None:
     result = run("def test_it(service: Service): ...", fakes=fake("A") + fake("B"))
 
-    result.stdout.fnmatch_lines(["*Port has several fakes (A, B). Ask for one of them in the test signature.*"])
+    result.stdout.fnmatch_lines(["*Port has several test doubles (A, B). Ask for one of them in the test signature.*"])
 
 
 def test_should_prefer_the_common_ancestor_of_variants(run: Run) -> None:
@@ -81,7 +81,7 @@ def test_should_accept_a_variant_that_repeats_its_port(run: Run) -> None:
 
 
 def test_should_look_for_fakes_in_the_configured_folders(run: Run, pytester: pytest.Pytester) -> None:
-    pytester.makeini("[pytest]\ntestpaths = checks\npythonpath = .\ndoubles_fakes = doubles")
+    pytester.makeini("[pytest]\ntestpaths = checks\npythonpath = .\ndoubles_paths = doubles")
     pytester.mkdir("doubles").joinpath("shared.py").write_text("from app import Port\n" + fake("Shared"))
 
     run("def test_it(port: Port): assert port.call() == 'Shared'").assert_outcomes(passed=1)
@@ -135,7 +135,7 @@ def test_should_not_use_a_class_that_is_not_a_fake(run: Run, unusable: str) -> N
     result = run(f"{unusable}def test_it(port: Port): port.call()")
 
     assert result.parseoutcomes()["failed"] == 1
-    result.stdout.fnmatch_lines(["*Port has no fake*"])
+    result.stdout.fnmatch_lines(["*Port has no test double*"])
 
 
 def test_should_prefer_the_fake_of_the_test_file(run: Run) -> None:
@@ -325,7 +325,7 @@ def test_used(host: Host): host.plugins.register(1)
     )
 
     result.assert_outcomes(passed=1, failed=1)
-    result.stdout.fnmatch_lines(["*PluginManager.register was used, but PluginManager has no fake*"])
+    result.stdout.fnmatch_lines(["*PluginManager.register was used, but PluginManager has no test double*"])
 
 
 def test_should_not_take_an_installed_library_for_the_project(run: Run, pytester: pytest.Pytester) -> None:
@@ -345,4 +345,4 @@ def test_it(host: Host): host.client.fetch()
     )
 
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines(["*Client.fetch was used, but Client has no fake*"])
+    result.stdout.fnmatch_lines(["*Client.fetch was used, but Client has no test double*"])

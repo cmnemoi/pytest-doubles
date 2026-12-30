@@ -11,8 +11,8 @@ import pytest
 
 from pytest_doubles._annotations import hints_of
 from pytest_doubles._dependency import Dependency
-from pytest_doubles._errors import AmbiguousFake, DoublesError
-from pytest_doubles._fakes import Fakes
+from pytest_doubles._doubles import Doubles
+from pytest_doubles._errors import AmbiguousDouble, DoublesError
 from pytest_doubles._mocks import A_MOCK, is_mock, mock_of
 from pytest_doubles._wiring import Wire, Wiring
 
@@ -49,7 +49,7 @@ _SCANNED = pytest.StashKey[bool]()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addini("doubles_fakes", "folders where fakes are written (default: testpaths, or tests)", type="paths")
+    parser.addini("doubles_paths", "folders where doubles are written (default: testpaths, or tests)", type="paths")
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -155,8 +155,8 @@ def wire(request: pytest.FixtureRequest) -> Wire:
 def _wiring_of(request: pytest.FixtureRequest) -> _TestWiring:
     stash = request.node.stash
     if _TEST_WIRING not in stash:
-        fakes = Fakes(_fake_folders(request.config), request.node.path.resolve())
-        test = _TestWiring(Wiring(fakes, lambda wanted: _given(request, test, wanted)))
+        doubles = Doubles(_double_folders(request.config), request.node.path.resolve())
+        test = _TestWiring(Wiring(doubles, lambda wanted: _given(request, test, wanted)))
         stash[_TEST_WIRING] = test
         _read_signatures(request, test)
     test_wiring: _TestWiring = stash[_TEST_WIRING]
@@ -180,7 +180,7 @@ def _find_types_of_mocks(test: _TestWiring, factories: Iterable[Callable[..., An
         types = test.wiring.types_named(name, factories)
         if len(types) > 1:
             names = " or ".join(sorted(map(str, types)))
-            raise AmbiguousFake(
+            raise AmbiguousDouble(
                 f"`{name}: Mock` could replace {names}. Call the class with `wire` and pass it your own mock."
             )
         test.asked.update((name, wanted) for wanted in types)
@@ -205,17 +205,17 @@ def _given(request: pytest.FixtureRequest, test: _TestWiring, wanted: Dependency
     return [request.getfixturevalue(name) for name in names]
 
 
-def _fake_folders(config: pytest.Config) -> tuple[Path, ...]:
-    chosen: list[Path] = config.getini("doubles_fakes")
+def _double_folders(config: pytest.Config) -> tuple[Path, ...]:
+    chosen: list[Path] = config.getini("doubles_paths")
     folders = chosen or [config.rootpath / path for path in config.getini("testpaths")]
-    # The root of the project also holds the real implementations: they are not fakes.
+    # The root of the project also holds the real implementations: they are not doubles.
     folders = [folder.resolve() for folder in folders if folder.is_dir() and folder.resolve() != config.rootpath]
     return tuple(folders) or (config.rootpath / "tests",)
 
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_call(item: pytest.Item) -> Iterator[None]:
-    """An `except Exception` in the code under test must not hide a missing fake."""
+    """An `except Exception` in the code under test must not hide a missing double."""
     yield
     if _TEST_WIRING in item.stash and (refused := item.stash[_TEST_WIRING].wiring.refused_uses):
         pytest.fail("\n".join(dict.fromkeys(refused)), pytrace=False)

@@ -27,7 +27,8 @@ as functions named `test_should_...`, without classes.
 |---|---|
 | `tests/test_usage.py` | the plugin on the small application of `examples/shop` |
 | `tests/test_plugin.py` | error messages, reports, and life with other fixtures |
-| `tests/test_protocols.py` | fakes that do not inherit from their `Protocol` |
+| `tests/test_protocols.py` | doubles that do not inherit from their `Protocol` |
+| `tests/test_mocks.py` | tests that ask for a mock |
 | `tests/test_properties.py` | the rules that hold for any application, on applications written by [Hypothesis](https://hypothesis.works/) |
 | `tests/test_documentation.py` | the projects shown on the website |
 

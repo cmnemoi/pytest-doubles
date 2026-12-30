@@ -1,4 +1,4 @@
-# Change a fake for one test
+# Change a test double for one test
 
 The code under test receives what the test receives. To change what the code uses, change what the test asks for.
 
@@ -80,6 +80,26 @@ def test_shows_the_year(sign_up: SignUp, clock: FixedClock, mailer: FakeMailer):
 ```
 
 Pytest creates these instances once for the whole run. If your fake keeps state, parametrize its arguments and build it in a fixture.
+
+## Use a mock
+
+Ask for a `Mock` from `unittest.mock`, and give it the name of the constructor parameter it replaces:
+
+```python title="tests/test_with_a_mock.py"
+from unittest.mock import Mock
+
+from shop import SignUp
+
+
+def test_sends_one_mail(sign_up: SignUp, mailer: Mock):
+    sign_up.execute("ada")
+
+    mailer.send.assert_called_once()
+```
+
+`SignUp` has a parameter `mailer: Mailer`, so the plugin makes a mock of `Mailer`. This mock refuses the methods and arguments that `Mailer` does not have. All the classes of this test that need a `Mailer` receive it.
+
+To prepare the mock, set it up in the test, or write a fixture with the same name that returns your own. A mock accepts these calls and returns another mock when you did not choose a value, so it tells you less than a fake when the code is wrong.
 
 ## Use the real implementation
 

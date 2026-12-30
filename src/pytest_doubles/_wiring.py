@@ -6,10 +6,10 @@ from typing import Any, NoReturn, Protocol, TypeVar
 
 from pytest_doubles._annotations import parameters_of, written
 from pytest_doubles._dependency import Dependency
-from pytest_doubles._errors import AmbiguousFake, DoublesError, MissingFake, MissingValue
-from pytest_doubles._fakes import Fakes
+from pytest_doubles._doubles import Doubles
+from pytest_doubles._dummies import dummy_of
+from pytest_doubles._errors import AmbiguousDouble, DoublesError, MissingDouble, MissingValue
 from pytest_doubles._protocols import is_protocol, members_of
-from pytest_doubles._refusal import refusal_of
 
 Built = TypeVar("Built")
 
@@ -36,8 +36,8 @@ class Wire(Protocol):
         ------
         MissingValue
             If a plain value has no default and is not in `values`.
-        AmbiguousFake
-            If several fakes fit a dependency.
+        AmbiguousDouble
+            If several doubles fit a dependency.
         """
         ...
 
@@ -45,16 +45,16 @@ class Wire(Protocol):
 class Wiring:
     """The object graph of one test: one instance per class."""
 
-    def __init__(self, fakes: Fakes, given: Callable[[Dependency], list[Any]]):
+    def __init__(self, doubles: Doubles, given: Callable[[Dependency], list[Any]]):
         self.refused_uses: list[str] = []
         self.kept_defaults: list[str] = []
         self.instances: dict[Dependency, Any] = {}
-        self._fakes = fakes
+        self._doubles = doubles
         self._given = given
         self._being_built: list[Any] = []
 
     def get(self, wanted: Dependency) -> Any:
-        """What the test provides, else a fake, else the real class of the project, else a refusal.
+        """What the test provides, else a double, else the real class of the project, else a dummy.
 
         The test asks for it by name: it is an error if it cannot be built.
         """
@@ -64,24 +64,24 @@ class Wiring:
         given = self._given(wanted)
         if len({id(instance) for instance in given}) > 1:
             names = ", ".join(type(instance).__name__ for instance in given)
-            raise AmbiguousFake(f"The test provides several {wanted} ({names}). Keep one of them.")
+            raise AmbiguousDouble(f"The test provides several {wanted} ({names}). Keep one of them.")
         if given:
             return given[0]
         code = self._code_for(wanted)
         chosen = code or wanted
         if chosen not in self.instances:
-            self.instances[chosen] = build(code) if code else self._refusal_of(wanted, _no_fake_for(wanted))
+            self.instances[chosen] = build(code) if code else self._dummy_of(wanted, _no_double_for(wanted))
         return self.instances[chosen]
 
     def _build_code(self, code: Dependency) -> Any:
         return self._build(code, code.cls, {})
 
-    def _build_or_refuse(self, code: Dependency) -> Any:
+    def _build_or_make_dummy(self, code: Dependency) -> Any:
         """The test may never use an object that needs a missing value."""
         try:
             return self._build_code(code)
         except MissingValue as missing:
-            return self._refusal_of(code, missing)
+            return self._dummy_of(code, missing)
 
     def build(self, factory: Callable[..., Built], /, **values: Any) -> Built:
         built: Built = self._build(Dependency.of(factory), factory, values)
@@ -105,7 +105,7 @@ class Wiring:
         if isinstance(factory, Dependency):
             try:
                 wanted = self._code_for(factory)
-            except AmbiguousFake:
+            except AmbiguousDouble:
                 return
             if wanted is None:
                 return
@@ -117,8 +117,8 @@ class Wiring:
                 yield name, dependency
 
     def _code_for(self, wanted: Dependency) -> Dependency | None:
-        """The class to build for a type, or None if the tests have no fake for it."""
-        return self._fakes.find(wanted) or (wanted if wanted.is_real_code else None)
+        """The class to build for a type, or None if the tests have no double for it."""
+        return self._doubles.find(wanted) or (wanted if wanted.is_real_code else None)
 
     def _build(self, wanted: Dependency | None, factory: Callable[..., Any], values: dict[str, Any]) -> Any:
         step = wanted or factory
@@ -141,7 +141,7 @@ class Wiring:
             annotation = _annotation_in(wanted, parameter)
             dependency = Dependency.of(annotation)
             if dependency and self._must_replace_default(dependency, parameter):
-                arguments[name] = self._find(dependency, self._build_or_refuse)
+                arguments[name] = self._find(dependency, self._build_or_make_dummy)
             elif parameter.default is Parameter.empty:
                 raise MissingValue(_missing_value_message(factory, name, annotation))
             elif callable(parameter.default):
@@ -153,28 +153,28 @@ class Wiring:
         """A default value is often the real implementation: only the project's own concrete classes keep it."""
         if parameter.default is Parameter.empty or not dependency.is_real_code:
             return True
-        return bool(self._given(dependency)) or self._fakes.find(dependency) is not None
+        return bool(self._given(dependency)) or self._doubles.find(dependency) is not None
 
-    def _refusal_of(self, wanted: Dependency, reason: DoublesError) -> Any:
+    def _dummy_of(self, wanted: Dependency, reason: DoublesError) -> Any:
         def refuse(member: str) -> NoReturn:
             message = f"{wanted.cls.__name__}.{member} was used, but {reason}"
             self.refused_uses.append(message)
             raise type(reason)(message)
 
-        return refusal_of(wanted.cls, refuse)
+        return dummy_of(wanted.cls, refuse)
 
 
 def _annotation_in(owner: Dependency | None, parameter: Parameter) -> Any:
     return owner.specialize(parameter.annotation) if owner else parameter.annotation
 
 
-def _no_fake_for(wanted: Dependency) -> MissingFake:
-    return MissingFake(
-        f"{wanted} has no fake. {_how_to_write_fake_of(wanted)} in your tests, or give one with a fixture."
+def _no_double_for(wanted: Dependency) -> MissingDouble:
+    return MissingDouble(
+        f"{wanted} has no test double. {_how_to_write_double_of(wanted)} in your tests, or give one with a fixture."
     )
 
 
-def _how_to_write_fake_of(wanted: Dependency) -> str:
+def _how_to_write_double_of(wanted: Dependency) -> str:
     if not is_protocol(wanted.cls):
         return f"Write a class that inherits from {wanted}"
     members = ", ".join(sorted(members_of(wanted.cls)))

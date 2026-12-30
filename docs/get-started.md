@@ -112,15 +112,15 @@ $ uv run pytest -q
 Delete `FakeMailer` and its import, remove `mailer` from the test, and run it again:
 
 ```text
-Mailer.send was used, but Mailer has no fake.
+Mailer.send was used, but Mailer has no test double.
 Write a class that inherits from Mailer in your tests, or give one with a fixture.
 ------------ pytest-doubles wiring ------------
 FakeClock: FakeClock
 Welcome: Welcome
-Mailer: NoMailer
+Mailer: DummyMailer
 SignUp: SignUp
 ```
 
 The last lines show what the plugin built for this test. Pytest prints them with each failure.
 
-Next: [change a fake for one test](change-a-fake.md).
+Next: [change a test double for one test](change-a-double.md).

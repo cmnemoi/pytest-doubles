@@ -16,7 +16,7 @@ TITLED_BLOCK = re.compile(r'^```\w+ title="(?P<file>[^"]+)"\n(?P<content>.*?)^``
     [
         (["docs/index.md"], 1),
         (["docs/get-started.md"], 1),
-        (["docs/get-started.md", "docs/change-a-fake.md"], 7),
+        (["docs/get-started.md", "docs/change-a-double.md"], 8),
     ],
 )
 def test_should_run_the_documented_project(pytester: pytest.Pytester, pages: list[str], passing_tests: int) -> None:

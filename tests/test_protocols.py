@@ -80,7 +80,9 @@ def test_should_not_take_a_class_for_a_fake_by_mistake(run: Run, reason: str, fa
     result = run("def test_it(users: Users): users.find('ada')", app=APP, fakes=fake)
 
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines(["*Users has no fake*inherits from Users, or has the same members (find, save),*"])
+    result.stdout.fnmatch_lines(
+        ["*Users has no test double*inherits from Users, or has the same members (find, save),*"]
+    )
 
 
 def test_should_accept_untyped_fakes_and_wider_parameters(run: Run) -> None:
@@ -117,7 +119,7 @@ def test_should_name_the_type_arguments_of_a_missing_fake(run: Run) -> None:
     result = run("def test_it(box: Box[User]): box.get()", app=APP)
 
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines(["*Box.get was used, but Box[[]User] has no fake*"])
+    result.stdout.fnmatch_lines(["*Box.get was used, but Box[[]User] has no test double*"])
 
 
 def test_should_compare_type_arguments(run: Run) -> None:
@@ -138,7 +140,7 @@ def test_should_notice_a_missing_attribute(run: Run, declared: str) -> None:
     result = run("def test_it(sender: Sender): sender.address", app=APP, fakes=fakes)
 
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines(["*Sender.address was used, but Sender has no fake*"])
+    result.stdout.fnmatch_lines(["*Sender.address was used, but Sender has no test double*"])
 
 
 def test_should_see_attributes_set_by_the_constructor(run: Run) -> None:

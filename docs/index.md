@@ -1,6 +1,6 @@
 # pytest-doubles
 
-A pytest plugin that builds the object you want to test and passes it the fakes you wrote.
+A pytest plugin that builds the object you want to test and passes it your test doubles.
 
 ```console
 uv add --dev pytest-doubles
@@ -60,18 +60,18 @@ The plugin reads the constructor of `SignUp`, sees that it needs a `Mailer`, and
 
 Add a dependency to `SignUp` tomorrow, and this test stays as it is.
 
-## When a fake is missing
+## When a test double is missing
 
-The test fails if the code uses the dependency, even inside a `try`/`except`:
+You only write the doubles your tests use. A dependency without one receives a dummy, and the test passes as long as the code does not touch it. When the code does, the test fails, even inside a `try`/`except`:
 
 ```text
-Payments.charge was used, but Payments has no fake.
+Payments.charge was used, but Payments has no test double.
 Write a class that inherits from Payments in your tests, or give one with a fixture.
 ```
 
 ## Where to go
 
 - New here? [Get started](get-started.md) takes you from an empty folder to a passing test.
-- One test needs a different setup? [Change a fake for one test](change-a-fake.md).
+- One test needs a different setup? [Change a test double for one test](change-a-double.md).
 - Surprised by what you received? [How arguments are resolved](resolution.md).
 - Wondering whether you need it? [Compared with mocks, fixtures and containers](comparison.md).
