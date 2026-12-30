@@ -43,15 +43,20 @@ mise run check
 
 Coverage tells which lines the tests run, not whether they would notice a bug. To
 find out, let [mutmut](https://mutmut.readthedocs.io/) break the code in a
-thousand ways. `mutmut show` prints a change that no test noticed:
+thousand ways:
 
 ```console
 mise run test:mutation
-uv run --group mutation mutmut show <name>
 ```
 
-Some of these changes make no difference, so the goal is not zero. CI runs it each
-week, and fails when more than 10% survive.
+It takes 5 minutes, so the git hooks do not run it. The CI does, and a release
+waits for it. The command prints each change that no test notices. You have three
+ways to answer:
+
+- write a test that notices it;
+- write simpler code, where this change cannot happen;
+- if the change makes no difference, add it to `tests/accepted_mutants.toml` with
+  the reason. The command also fails when an entry is no longer needed.
 
 `mise run install` also sets up git hooks. When you commit, they format the code
 and check the spelling, the configuration files and the workflows. When you push,

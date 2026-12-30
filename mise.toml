@@ -22,8 +22,8 @@ run = [
 ]
 
 [tasks."test:mutation"]
-description = "Break the code in many ways, and list the changes that no test notices (4 minutes)"
-run = ["uv run --group mutation mutmut run", "uv run --group mutation mutmut results"]
+description = "Break the code in many ways, and fail if the tests do not notice (5 minutes)"
+run = ["uv run --group mutation mutmut run", "uv run --group mutation python -m tools.check_mutants"]
 
 [tasks.lint]
 description = "Run the checks of .pre-commit-config.yaml on every file"

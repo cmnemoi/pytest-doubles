@@ -1,0 +1,29 @@
+# Changes made by `mise run test:mutation` that no test can notice, because the code behaves the same.
+# In `code`, any of the pieces of `becomes` may take the place. `place` limits an entry to one function.
+
+[[accepted]]
+code = "strict=False"
+becomes = ["strict=None", ""]
+reason = "`zip` is not strict by default, and None means False."
+
+[[accepted]]
+code = "sys.version_info >= (3, 14)"
+becomes = ["sys.version_info > (3, 14)"]
+reason = "`sys.version_info` has five parts, so it never equals (3, 14)."
+
+[[accepted]]
+code = "sys.version_info < (3, 14)"
+becomes = ["sys.version_info <= (3, 14)"]
+reason = "`sys.version_info` has five parts, so it never equals (3, 14)."
+
+[[accepted]]
+code = '"_is_protocol", False'
+becomes = ['"_is_protocol", None']
+place = "pytest_doubles._protocols.is_protocol"
+reason = "`bool` turns both into False."
+
+[[accepted]]
+code = "registered.add(argument)"
+becomes = ["registered.add(None)"]
+place = "pytest_doubles.plugin._register"
+reason = "Registering the same fixture again only takes time: pytest uses the last one, which is identical."

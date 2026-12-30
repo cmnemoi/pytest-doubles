@@ -106,6 +106,19 @@ jobs:
           files: coverage.xml
           use_oidc: true
 
+  mutation:
+    name: Check that the tests notice bugs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: mise run test:mutation
+
   build-docs:
     name: Build the documentation
     runs-on: ubuntu-24.04
@@ -126,7 +139,7 @@ jobs:
 
   release:
     name: Tag the release
-    needs: [build, lint, test, coverage, build-docs]
+    needs: [build, lint, test, coverage, mutation, build-docs]
     # Nothing leaves a private repository.
     if: github.event_name == 'push' && needs.build.outputs.is-new-version == 'true' && !github.event.repository.private
     runs-on: ubuntu-24.04
@@ -179,7 +192,7 @@ jobs:
 
   push-website:
     name: Push the website image
-    needs: [lint, test, coverage, build-docs, publish]
+    needs: [lint, test, coverage, mutation, build-docs, publish]
     # Also runs when there was nothing to release, but not when a job failed.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !failure() && !cancelled()
     runs-on: ubuntu-24.04
