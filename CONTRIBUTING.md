@@ -4,6 +4,10 @@ Bug reports and pull requests are welcome. Before you write a new feature,
 [open an issue](https://github.com/cmnemoi/pytest-doubles/issues/new/choose) so
 that we agree on it first.
 
+Use the tools you like on your machine. What you submit must be yours: you wrote
+it, you tested it and you can explain it. Read the [AI policy](AI_POLICY.md) before
+you open an issue or a pull request.
+
 ## Set up
 
 Install [mise](https://mise.jdx.dev/getting-started.html), fork the repository,
@@ -28,9 +32,11 @@ as functions named `test_should_...`, without classes.
 | `tests/test_usage.py` | the plugin on the small application of `examples/shop` |
 | `tests/test_plugin.py` | error messages, reports, and life with other fixtures |
 | `tests/test_protocols.py` | doubles that do not inherit from their `Protocol` |
+| `tests/test_generics.py` | doubles of generic classes |
 | `tests/test_mocks.py` | tests that ask for a mock |
 | `tests/test_properties.py` | the rules that hold for any application, on applications written by [Hypothesis](https://hypothesis.works/) |
 | `tests/test_documentation.py` | the projects shown on the website |
+| `tests/test_mutants.py` | the check of the mutation tests |
 
 ## Before you push
 
