@@ -42,7 +42,8 @@ def run(pytester: pytest.Pytester) -> Run:
     def run(test: str, app: str = APP, **files: str) -> pytest.RunResult:
         pytester.makepyfile(app=app)
         for name, content in {"test_it": test, **files}.items():
-            file = checks / f"{name.replace('__', '/')}.py"
+            path = name if "/" in name else name.replace("__", "/")
+            file = checks / f"{path}.py"
             file.parent.mkdir(exist_ok=True)
             file.parent.joinpath("__init__.py").touch()
             file.write_text(f"import pytest\nfrom app import *\n{content}")

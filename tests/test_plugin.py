@@ -33,20 +33,35 @@ def test_should_fail_even_if_the_code_hides_the_missing_fake(run: Run) -> None:
     )
 
 
-@pytest.mark.parametrize("use", ["port.size", "port.level", "port.__enter__()"])
-def test_should_refuse_any_use_of_a_missing_fake(run: Run, use: str) -> None:
+def test_should_report_a_default_value_without_name(run: Run) -> None:
+    result = run(
+        """
+from functools import partial
+class Printer:
+    def __init__(self, write=partial(print, end="")): ...
+def test_it(printer: Printer): assert False
+"""
+    )
+
+    result.stdout.fnmatch_lines(["Printer.write = functools.partial(<built-in function print>, end='') (real default*"])
+
+
+@pytest.mark.parametrize(
+    ("use", "member"), [("port.size", "size"), ("port.level", "level"), ("port.__enter__()", "__enter__")]
+)
+def test_should_refuse_any_use_of_a_missing_fake(run: Run, use: str, member: str) -> None:
     result = run(f"def test_it(port: Port):\n    assert isinstance(port, Port)\n    {use}")
 
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines(["*Port.* was used, but Port has no fake*"])
+    result.stdout.fnmatch_lines([f"*Port.{member} was used, but Port has no fake*"])
 
 
-@pytest.mark.parametrize("use", ["sealed.call()", "sealed()"])
-def test_should_refuse_a_port_that_cannot_have_heirs(run: Run, use: str) -> None:
+@pytest.mark.parametrize(("use", "message"), [("sealed.call()", "Sealed.call"), ("sealed()", "Sealed.__call__")])
+def test_should_refuse_a_port_that_cannot_have_heirs(run: Run, use: str, message: str) -> None:
     result = run(f"def test_it(sealed: Sealed):\n    assert not hasattr(sealed, '__len__')\n    {use}")
 
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines(["*Sealed.*call* was used, but Sealed has no fake*"])
+    result.stdout.fnmatch_lines([f"*{message} was used, but Sealed has no fake*"])
 
 
 def test_should_ask_to_choose_between_unrelated_fakes(run: Run) -> None:
@@ -70,6 +85,57 @@ def test_should_look_for_fakes_in_the_configured_folders(run: Run, pytester: pyt
     pytester.mkdir("doubles").joinpath("shared.py").write_text("from app import Port\n" + fake("Shared"))
 
     run("def test_it(port: Port): assert port.call() == 'Shared'").assert_outcomes(passed=1)
+
+
+def test_should_look_for_fakes_in_the_tests_folder_by_default(pytester: pytest.Pytester) -> None:
+    pytester.makepyfile(app=APP)
+    tests = pytester.mkpydir("tests")
+    tests.joinpath("fakes.py").write_text("from app import Port\n" + fake("A"))
+    tests.joinpath("test_it.py").write_text("from app import *\ndef test_it(port: Port): assert port.call() == 'A'")
+
+    # In its own process: a package named "tests" is already loaded in this one.
+    result = pytester.runpytest_subprocess("-p", "no:asyncio", "-o", "pythonpath=.")
+
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    "fakes",
+    [
+        {"shop/fakes": "import app\n" + fake("Found", parent="app.Port")},
+        {"shop/__init__": "from app import Port as Boundary\n" + fake("Found", parent="Boundary")},
+        {
+            "shop/base": "class Base(Port):\n    size = 1",
+            "shop/heir": "from checks.shop.base import Base\n" + fake("Found", parent="Base"),
+        },
+    ],
+    ids=["attribute of a module", "alias in a package", "through a parent in another file"],
+)
+def test_should_find_an_heir_wherever_it_is_written(run: Run, fakes: dict[str, str]) -> None:
+    run("def test_it(port: Port): assert port.call() == 'Found'", **fakes).assert_outcomes(passed=1)
+
+
+def test_should_not_load_a_fake_twice(run: Run) -> None:
+    """`conftest.py` loads the file under another name than the plugin would."""
+    conftest = "import sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).parent))\nimport fakes"
+    test = "import fakes\ndef test_it(port: Port): assert type(port) is fakes.A"
+    run(test, conftest=conftest, fakes=fake("A")).assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    "unusable",
+    [
+        "class Partial(Port):\n    size = 1\n",
+        "def test_first():\n    class Local(Port):\n        size = 1\n        def call(self): return 'Local'\n"
+        "        def __enter__(self): ...\n    Port.kept = Local\n",
+    ],
+    ids=["abstract", "inside a function"],
+)
+def test_should_not_use_a_class_that_is_not_a_fake(run: Run, unusable: str) -> None:
+    result = run(f"{unusable}def test_it(port: Port): port.call()")
+
+    assert result.parseoutcomes()["failed"] == 1
+    result.stdout.fnmatch_lines(["*Port has no fake*"])
 
 
 def test_should_prefer_the_fake_of_the_test_file(run: Run) -> None:

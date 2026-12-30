@@ -72,6 +72,7 @@ def test_should_prefer_an_heir(run: Run) -> None:
         ("other parameter", "class F:\n def find(self, key): ...\n def save(self, item): ..."),
         ("required extra", "class F:\n def find(self, name): ...\n def save(self, item, now): ..."),
         ("async", "class F:\n async def find(self, name): ...\n def save(self, item): ..."),
+        ("not a method", "class F:\n find = 'ada'\n def save(self, item): ..."),
         ("heir of a similar port", "class F(Orders):\n def find(self, name): ...\n def save(self, item): ..."),
     ],
 )
@@ -96,6 +97,17 @@ def test_should_accept_a_fake_when_in_doubt(run: Run, save: str) -> None:
     run("def test_it(users: Users): assert users.find('ada')", app=APP, fakes=fakes).assert_outcomes(passed=1)
 
 
+def test_should_compare_only_the_types_that_are_written(run: Run) -> None:
+    app = f"{APP}\nclass Loose(Protocol):\n def find(self, name: str, age: int): ...\n"
+    fakes = "class F:\n def find(self, name: str, age) -> User: return 'found'"
+    run("def test_it(loose: Loose): assert loose.find('ada', 36)", app=app, fakes=fakes).assert_outcomes(passed=1)
+
+
+def test_should_accept_a_static_method(run: Run) -> None:
+    fakes = "class F:\n find = staticmethod(lambda name: name)\n def save(self, item): ..."
+    run("def test_it(users: Users): assert users.find('ada') == 'ada'", app=APP, fakes=fakes).assert_outcomes(passed=1)
+
+
 def test_should_accept_a_type_that_is_not_a_class(run: Run) -> None:
     fakes = "from typing import Literal\nclass F:\n def name(self) -> Literal['ada']: return 'ada'"
     run("def test_it(named: Named): assert named.name()", app=APP, fakes=fakes).assert_outcomes(passed=1)
@@ -112,6 +124,21 @@ def test_should_compare_type_arguments(run: Run) -> None:
     fakes = "class U:\n def get(self) -> list[User]: return 'u'\nclass O:\n def get(self) -> list[Order]: return 'o'"
     test = "def test_it(u: Box[User], o: Box[Order]): assert (u.get(), o.get()) == ('u', 'o')"
     run(test, app=APP, fakes=fakes).assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize("declared", ["address = 'me'", "address: str", "def __init__(self): self.address = 'me'"])
+def test_should_see_an_attribute_however_it_is_declared(run: Run, declared: str) -> None:
+    fakes = f"class F:\n {declared}\n async def send(self, body): ..."
+    run("def test_it(sender: Sender): assert 'F' in repr(sender)", app=APP, fakes=fakes).assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize("declared", ["pass", "def __init__(self): self.name = 'me'"])
+def test_should_notice_a_missing_attribute(run: Run, declared: str) -> None:
+    fakes = f"class F:\n {declared}\n async def send(self, body): ..."
+    result = run("def test_it(sender: Sender): sender.address", app=APP, fakes=fakes)
+
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*Sender.address was used, but Sender has no fake*"])
 
 
 def test_should_see_attributes_set_by_the_constructor(run: Run) -> None:

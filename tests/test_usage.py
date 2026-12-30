@@ -113,6 +113,13 @@ def test_should_call_a_function_with_its_dependencies(wire: Wire, sign_up: SignU
     assert wire(create_app, debug=True) == {"sign_up": sign_up, "debug": True}
 
 
+def test_should_fill_the_arguments_that_follow_a_given_one(wire: Wire, clock: FakeClock) -> None:
+    def read(place: str, clock: Clock) -> tuple[str, Clock]:
+        return place, clock
+
+    assert wire(read, place="Amiens") == ("Amiens", clock)
+
+
 def test_should_call_a_class_with_the_fake_asked_in_the_signature(wire: Wire, mailer: BrokenMailer) -> None:
     assert wire(SignUp).mailer is mailer
 
