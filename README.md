@@ -6,6 +6,7 @@
 [![mypy](https://img.shields.io/badge/mypy-strict-blue)](https://mypy-lang.org/)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/19057/badge)](https://www.bestpractices.dev/projects/19057)
 [![Plumber Score](https://score.getplumber.io/github.com/cmnemoi/pytest-doubles.svg?style=flat)](https://score.getplumber.io/github.com/cmnemoi/pytest-doubles)
+[![AI policy](https://img.shields.io/badge/AI_policy-human_responsible-blue)](https://ai-policy.dev/policies/human-responsible)
 
 [![PyPI](https://img.shields.io/pypi/v/pytest-doubles)](https://pypi.org/project/pytest-doubles/)
 [![Python](https://img.shields.io/pypi/pyversions/pytest-doubles)](https://pypi.org/project/pytest-doubles/)
