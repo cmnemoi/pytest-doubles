@@ -130,9 +130,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      # The release commit is pushed with these credentials.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # semantic-release pushes with GH_TOKEN.
+          persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.ref_name }}
       - name: Go back to the tested commit
