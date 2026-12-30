@@ -3,8 +3,10 @@
 from unittest.mock import Mock
 
 import pytest
-from shop.services import SignUp
+from shop.ports import Clock
+from shop.services import Holder, SignUp
 
+from pytest_doubles import Wire
 from tests.conftest import Run
 
 APP = """
@@ -44,6 +46,7 @@ from unittest.mock import AsyncMock, Mock
 def test_it(service: Service, port: Mock):
     assert isinstance(port, Port)
     assert isinstance(port.wait, AsyncMock)
+    assert not callable(port)
     with pytest.raises(AttributeError): port.missing
     with pytest.raises(TypeError): port.call()
 """,
@@ -110,6 +113,15 @@ def port(): return Mock()
 def test_it(wire, port: Mock): assert wire(Service).port is port
 """
     run(test, app=APP, fakes=TWO_FAKES).assert_outcomes(passed=1)
+
+
+@pytest.fixture
+def held() -> Mock:
+    return Mock()
+
+
+def test_should_follow_the_type_of_a_generic_class_given_to_wire(wire: Wire, held: Mock) -> None:
+    assert wire(Holder[Clock]).held is held
 
 
 def test_should_leave_the_arguments_of_patch_alone(run: Run) -> None:
