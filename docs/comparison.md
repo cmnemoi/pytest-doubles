@@ -6,7 +6,7 @@ You can test a class that receives its dependencies in several ways. This page c
 |---|---|---|---|---|---|
 | **You add a dependency to the class** | ✅ Nothing to change | ❌ Each test that builds the class breaks | ⚠️ You change the fixture of the class | ❌ The new one runs for real until you patch it | ⚠️ You add a provider for the tests |
 | **The test does not use a dependency** | ✅ You do not mention it | ❌ You build it and pass it | ⚠️ You write a fixture for it once | ⚠️ You patch it, or the real one runs | ⚠️ You write a provider for it once |
-| **You forgot a double** | ✅ The test fails and names the method | ✅ Python refuses to build the class | ✅ Pytest names the missing fixture | ❌ The real code runs | ⚠️ The real code runs if the container knows it |
+| **You forgot a double** | ⚠️ The test fails and names the method, but [a concrete class of your project runs for real](#what-the-plugin-does-not-solve) | ✅ Python refuses to build the class | ✅ Pytest names the missing fixture | ❌ The real code runs | ⚠️ The real code runs if the container knows it |
 | **What the test shows** | ✅ The dependencies that matter | ❌ All the dependencies | ✅ The fixtures it asks for | ❌ Import paths, as strings | ⚠️ The container and its overrides |
 | **You rename or move a class** | ✅ Your editor updates the tests | ✅ Your editor updates the tests | ⚠️ Fixtures are linked by name | ❌ The strings break | ✅ Your editor updates the tests |
 | **Change in your application** | ✅ None | ✅ None | ✅ None | ✅ None | ❌ It must use the container |
@@ -82,6 +82,7 @@ James Shore's [Testing Without Mocks](https://www.jamesshore.com/v2/projects/nul
 
 ## What the plugin does not solve
 
+- **A concrete client runs for real.** If `CancelOrder` asks for your own `StripeClient` class, and neither a fake nor the test replaces it, the plugin builds the real one and your test can call Stripe. Nothing tells it apart from a business rule. Put an abstract class or a `Protocol` in front of each class that leaves your process: a forgotten double then makes the test fail.
 - **A fake can be wrong.** A `FakePayments` that accepts what the real provider refuses gives you a passing test and a broken application. Run the same tests against the fake and the real implementation to catch that. The plugin does not help you with it yet.
 - **Someone must write the fakes.** One fake serves many tests, but it is code to maintain.
 - **The project is young.** The API can change between 0.x versions.

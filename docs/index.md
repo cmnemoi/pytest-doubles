@@ -28,7 +28,7 @@ You need Python 3.11 and pytest 9.1, or newer versions.
 
 - **You add a dependency, and your tests stay as they are.** The constructor changes in one place: your application.
 - **You only mention what the test is about.** If the test never uses a dependency, you do not declare it or write a double for it: the plugin passes a dummy.
-- **A forgotten double makes the test fail.** The message names the method that the code called, even if a `try`/`except` hid the problem:
+- **A forgotten double makes the test fail**, when the dependency is an abstract class, a `Protocol` or a class of a library. The message names the method that the code called, even if a `try`/`except` hid the problem:
 
     ```text
     Carrier.stop_delivery was used, but Carrier has no test double.

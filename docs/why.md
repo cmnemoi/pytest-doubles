@@ -50,6 +50,8 @@ Write a class that inherits from Carrier in your tests, or give one with a fixtu
 
 The test fails even if your code catches the exception. A payment provider that you forgot to replace does not go unnoticed behind an `except Exception`.
 
+This works for abstract classes, `Protocol`s and the classes of your libraries. The concrete classes of your project [run for real](comparison.md#what-the-plugin-does-not-solve).
+
 The same rule protects you from default values. With `clock: Clock = SystemClock()` in a constructor, the plugin does not let the real clock into a test unless the test asks for it.
 
 ## Your real classes work together
