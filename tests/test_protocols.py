@@ -1,0 +1,118 @@
+"""A fake does not have to inherit from a `Protocol`: having the right members is enough."""
+
+import pytest
+
+from tests.conftest import Run
+
+APP = """
+from typing import Protocol, TypeVar, Generic
+T = TypeVar("T")
+
+class User: ...
+class Admin(User): ...
+class Order: ...
+
+class Users(Protocol):
+    def find(self, name: str) -> User | None: ...
+    def save(self, item: User) -> None: ...
+
+class Orders(Protocol):
+    def find(self, name: str) -> Order | None: ...
+    def save(self, item: Order) -> None: ...
+
+class Box(Protocol[T]):
+    def get(self) -> list[T]: ...
+
+class Named(Protocol):
+    def name(self) -> str: ...
+
+class Sender(Protocol):
+    address: str
+    async def send(self, body: str) -> None: ...
+
+class Service:
+    def __init__(self, users: Users): self.users = users
+"""
+USERS = """
+class FakeUsers:
+    def find(self, name: str) -> User | None: return "found"
+    def save(self, item: User, twice: bool = False) -> None: ...
+    def extra(self): ...
+"""
+
+
+def test_should_find_a_fake_by_its_members(run: Run) -> None:
+    result = run("def test_it(service: Service): assert service.users.find('ada') == 'found'", app=APP, fakes=USERS)
+    result.assert_outcomes(passed=1)
+
+
+def test_should_share_it_with_the_test(run: Run) -> None:
+    test = "from tests.fakes import FakeUsers\ndef test_it(service: Service, u: FakeUsers): assert service.users is u"
+    run(test, app=APP, fakes=USERS).assert_outcomes(passed=1)
+
+
+def test_should_use_the_variant_asked_in_the_signature(run: Run) -> None:
+    fakes = USERS + USERS.replace("FakeUsers", "OtherUsers")
+    test = "from tests.fakes import OtherUsers\ndef test_it(service: Service, u: OtherUsers): assert service.users is u"
+    run(test, app=APP, fakes=fakes).assert_outcomes(passed=1)
+
+
+def test_should_prefer_an_heir(run: Run) -> None:
+    fakes = USERS + "class Heir(Users):\n    def find(self, name): return 'heir'"
+    result = run("def test_it(users: Users): assert users.find('ada') == 'heir'", app=APP, fakes=fakes)
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    ("reason", "fake"),
+    [
+        ("other types", "class F:\n def find(self, name: str) -> Order | None: ...\n def save(self, item: Order): ..."),
+        ("missing member", "class F:\n def find(self, name): ..."),
+        ("other parameter", "class F:\n def find(self, key): ...\n def save(self, item): ..."),
+        ("required extra", "class F:\n def find(self, name): ...\n def save(self, item, now): ..."),
+        ("async", "class F:\n async def find(self, name): ...\n def save(self, item): ..."),
+        ("heir of a similar port", "class F(Orders):\n def find(self, name): ...\n def save(self, item): ..."),
+    ],
+)
+def test_should_not_take_a_class_for_a_fake_by_mistake(run: Run, reason: str, fake: str) -> None:
+    result = run("def test_it(users: Users): users.find('ada')", app=APP, fakes=fake)
+
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*Users has no fake*inherits from Users, or has the same members (find, save),*"])
+
+
+def test_should_accept_untyped_fakes_and_wider_parameters(run: Run) -> None:
+    fakes = "class F:\n def find(self, name) -> Admin | None: return 1\n def save(self, item: User | Order): ..."
+    run("def test_it(users: Users): assert users.find('ada')", app=APP, fakes=fakes).assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    "save",
+    ["def save(self, *args, **options): ...", "def save(self, item: 'NotImported'): ..."],
+)
+def test_should_accept_a_fake_when_in_doubt(run: Run, save: str) -> None:
+    fakes = f"class F:\n def find(self, name): return 'found'\n {save}"
+    run("def test_it(users: Users): assert users.find('ada')", app=APP, fakes=fakes).assert_outcomes(passed=1)
+
+
+def test_should_accept_a_type_that_is_not_a_class(run: Run) -> None:
+    fakes = "from typing import Literal\nclass F:\n def name(self) -> Literal['ada']: return 'ada'"
+    run("def test_it(named: Named): assert named.name()", app=APP, fakes=fakes).assert_outcomes(passed=1)
+
+
+def test_should_name_the_type_arguments_of_a_missing_fake(run: Run) -> None:
+    result = run("def test_it(box: Box[User]): box.get()", app=APP)
+
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*Box.get was used, but Box[[]User] has no fake*"])
+
+
+def test_should_compare_type_arguments(run: Run) -> None:
+    fakes = "class U:\n def get(self) -> list[User]: return 'u'\nclass O:\n def get(self) -> list[Order]: return 'o'"
+    test = "def test_it(u: Box[User], o: Box[Order]): assert (u.get(), o.get()) == ('u', 'o')"
+    run(test, app=APP, fakes=fakes).assert_outcomes(passed=1)
+
+
+def test_should_see_attributes_set_by_the_constructor(run: Run) -> None:
+    fakes = "class F:\n def __init__(self): self.address = 'me'\n async def send(self, body: str) -> None: ..."
+    run("def test_it(sender: Sender): assert sender.address == 'me'", app=APP, fakes=fakes).assert_outcomes(passed=1)

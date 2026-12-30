@@ -1,0 +1,41 @@
+[tools]
+python = "3.14"
+uv = "latest"
+
+[tasks.install]
+description = "Install the dependencies"
+run = "uv sync --locked"
+
+[tasks.test]
+description = "Run the tests"
+run = "uv run pytest"
+
+[tasks."test:coverage"]
+description = "Run the tests, and write coverage.xml, and fail under 100% coverage"
+run = [
+  "uv run coverage erase",
+  "uv run coverage run -m pytest",
+  "uv run coverage combine",
+  "uv run coverage xml --fail-under=0",
+  "uv run coverage report",
+]
+
+[tasks.lint]
+description = "Check the code style"
+run = "uv run ruff check ."
+
+[tasks.format]
+description = "Format the code, and fix what ruff can fix"
+run = ["uv run ruff check --fix .", "uv run ruff format ."]
+
+[tasks."format:check"]
+description = "Check the format without changing files"
+run = "uv run ruff format --check ."
+
+[tasks.typecheck]
+description = "Check the types"
+run = "uv run mypy"
+
+[tasks.check]
+description = "Run every check of the CI"
+depends = ["lint", "format:check", "typecheck", "test:coverage"]
