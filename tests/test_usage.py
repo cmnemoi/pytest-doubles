@@ -9,7 +9,7 @@ import pytest
 from shop.adapters import SystemClock
 from shop.lazy import Reminder
 from shop.ports import Clock, Mailer
-from shop.services import Accounts, Archive, Chicken, Holder, Order, SignUp, User, Worker, create_app
+from shop.services import Accounts, Archive, Chicken, Holder, Order, Policy, SignUp, User, Worker, create_app
 
 from pytest_doubles import DoublesError, MissingValue, Wire
 from tests.doubles.test_doubles import BrokenMailer, FakeClock, FakeMailer, InMemoryRepository, InMemoryUsers
@@ -41,6 +41,15 @@ def test_should_replace_real_default_values(worker: Worker, clock: FakeClock) ->
 
 def test_should_keep_default_values_of_concrete_classes(worker: Worker) -> None:
     assert worker.policy.retries == 5
+
+
+@pytest.fixture
+def patient() -> Policy:
+    return Policy(retries=99)
+
+
+def test_should_replace_the_default_value_of_a_concrete_class_when_asked(worker: Worker, patient: Policy) -> None:
+    assert worker.policy is patient
 
 
 def test_should_not_need_a_fake_that_is_never_used(sign_up: SignUp) -> None:

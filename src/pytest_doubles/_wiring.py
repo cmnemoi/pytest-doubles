@@ -105,7 +105,7 @@ class Wiring:
         """A default value is often the real implementation: only the project's own concrete classes keep it."""
         if parameter.default is Parameter.empty or not dependency.is_real_code:
             return True
-        return self._fakes.find(dependency) is not None
+        return bool(self._given(dependency)) or self._fakes.find(dependency) is not None
 
     def _refusal_of(self, wanted: Dependency) -> Any:
         def refuse(member: str) -> NoReturn:
