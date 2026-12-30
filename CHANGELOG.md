@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.5 (2026-12-30)
+
+### Performance Improvements
+
+- Look once at the classes that a test file imports
+  ([`29e2e60`](https://github.com/cmnemoi/pytest-doubles/commit/29e2e6011397888d9cb46032f9b92000216fa3fc))
+
+
 ## v0.2.4 (2026-12-30)
 
 ### Bug Fixes
