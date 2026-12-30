@@ -40,6 +40,18 @@ mise run format
 mise run check
 ```
 
+Coverage tells which lines the tests run, not whether they would notice a bug. To
+find out, let [mutmut](https://mutmut.readthedocs.io/) break the code in a
+thousand ways. `mutmut show` prints a change that no test noticed:
+
+```console
+mise run test:mutation
+uv run --group mutation mutmut show <name>
+```
+
+Some of these changes make no difference, so the goal is not zero. CI runs it each
+week, and fails when more than 10% survive.
+
 `mise run install` also sets up git hooks. When you commit, they format the code
 and check the spelling, the configuration files and the workflows. When you push,
 they run these checks.

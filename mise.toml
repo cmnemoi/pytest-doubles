@@ -21,6 +21,10 @@ run = [
   "uv run coverage report",
 ]
 
+[tasks."test:mutation"]
+description = "Break the code in many ways, and list the changes that no test notices (4 minutes)"
+run = ["uv run --group mutation mutmut run", "uv run --group mutation mutmut results"]
+
 [tasks.lint]
 description = "Run the checks of .pre-commit-config.yaml on every file"
 run = "prek run --all-files --show-diff-on-failure"
