@@ -57,13 +57,18 @@ def _inheritances_in(tree: ast.Module) -> list[tuple[str, str]]:
     imports = [alias for node in nodes if isinstance(node, ast.ImportFrom) for alias in node.names]
     real_names = {alias.asname: alias.name for alias in imports if alias.asname}
     bases = [(node.name, _name_of(base)) for node in nodes if isinstance(node, ast.ClassDef) for base in node.bases]
-    return [(heir, real_names.get(parent, parent)) for heir, parent in bases]
+    return [(heir, real_names.get(parent, parent)) for heir, parent in bases if parent]
 
 
-def _name_of(base: ast.expr) -> str:
-    if isinstance(base, ast.Subscript):
-        return _name_of(base.value)
-    return base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "")
+def _name_of(base: ast.expr) -> str | None:
+    match base:
+        case ast.Subscript():
+            return _name_of(base.value)
+        case ast.Attribute():
+            return base.attr
+        case ast.Name():
+            return base.id
+    return None
 
 
 @functools.cache

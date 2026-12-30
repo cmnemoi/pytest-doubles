@@ -157,14 +157,32 @@ def test_should_report_an_unknown_type_of_generated_code(wire: Wire, monkeypatch
         wire(vars(generated)["build"])
 
 
+def test_should_use_a_dummy_for_a_class_of_generated_code(wire: Wire, monkeypatch: pytest.MonkeyPatch) -> None:
+    generated = ModuleType("generated")
+    monkeypatch.setitem(sys.modules, "generated", generated)
+    exec("class Client:\n    def fetch(self): ...\ndef build(client: Client): return client", vars(generated))
+
+    assert "DummyClient" in repr(wire(vars(generated)["build"]))
+
+
+def test_should_read_the_parameters_of_new(wire: Wire, clock: FakeClock) -> None:
+    class Stamp:
+        def __new__(cls, source: Clock) -> Clock:  # type: ignore[misc]
+            return source
+
+    assert wire(Stamp) is clock
+
+
 def test_should_tell_which_value_is_missing(wire: Wire) -> None:
     with pytest.raises(MissingValue, match=r"create_app\(debug: bool\) needs a value"):
         wire(create_app)
 
 
 def test_should_explain_circular_dependencies(wire: Wire) -> None:
-    with pytest.raises(DoublesError, match="Chicken -> Egg -> Chicken"):
-        wire(Chicken)
+    def cook(chicken: Chicken) -> None: ...
+
+    with pytest.raises(DoublesError, match="Circular dependency: cook -> Chicken -> Egg -> Chicken"):
+        wire(cook)
 
 
 def test_should_work_in_other_threads(sign_up: SignUp, mailer: FakeMailer) -> None:

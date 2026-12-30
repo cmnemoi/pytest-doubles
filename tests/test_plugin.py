@@ -19,6 +19,36 @@ def fake(name: str, parent: str = "Port") -> str:
     return FAKE.format(name=name, parent=parent)
 
 
+def test_should_let_the_code_keep_what_it_never_calls(run: Run) -> None:
+    app = f"""{APP}
+class OnlyOnInstances:
+    def __get__(self, instance, owner):
+        if instance is None: raise AttributeError
+class Rich(Port):
+    class Kind: SMALL = "small"
+    manager = OnlyOnInstances()
+class Listener:
+    def __init__(self, rich: Rich): self.rich, self.callback, self.kind = rich, rich.call, rich.Kind.SMALL
+"""
+    test = "def test_it(listener: Listener):\n    assert isinstance(listener.rich, Rich) and listener.kind == 'small'"
+    test += "\n    assert 'pytest_doubles._dummies.DummyRich' in repr(listener.rich)"
+    run(test, app=app).assert_outcomes(passed=1)
+
+
+def test_should_describe_its_option(pytester: pytest.Pytester) -> None:
+    result = pytester.runpytest_inprocess("-p", "no:asyncio", "--help")
+
+    result.stdout.fnmatch_lines(["*doubles_paths (paths):", "  * folders where doubles are written*"])
+
+
+def test_should_only_offer_the_arguments_as_fixtures(run: Run, pytester: pytest.Pytester) -> None:
+    run("def test_it(service: Service) -> Service: ...")
+    result = pytester.runpytest_inprocess("-p", "no:asyncio", "--fixtures")
+
+    result.stdout.re_match_lines([r"service.*"])
+    result.stdout.no_re_match_line(r"return\b.*")
+
+
 def test_should_fail_even_if_the_code_hides_the_missing_fake(run: Run) -> None:
     result = run("def test_it(service: Service): assert service.run() == 'hidden'")
 
@@ -56,9 +86,18 @@ def test_should_refuse_any_use_of_a_missing_fake(run: Run, use: str, member: str
     result.stdout.fnmatch_lines([f"*Port.{member} was used, but Port has no test double*"])
 
 
+def test_should_refuse_an_object_that_acts_as_a_method(run: Run) -> None:
+    app = f"{APP}\nclass Shout:\n    def __call__(self): return 'real'\nclass Loud(Port):\n    shout = Shout()"
+    result = run("def test_it(loud: Loud): loud.shout()", app=app)
+
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*Loud.shout was used, but Loud has no test double*"])
+
+
 @pytest.mark.parametrize(("use", "message"), [("sealed.call()", "Sealed.call"), ("sealed()", "Sealed.__call__")])
 def test_should_refuse_a_port_that_cannot_have_heirs(run: Run, use: str, message: str) -> None:
-    result = run(f"def test_it(sealed: Sealed):\n    assert not hasattr(sealed, '__len__')\n    {use}")
+    test = "def test_it(sealed: Sealed):\n    with pytest.raises(AttributeError, match='__len__'): sealed.__len__"
+    result = run(f"{test}\n    {use}")
 
     result.assert_outcomes(failed=1)
     result.stdout.fnmatch_lines([f"*{message} was used, but Sealed has no test double*"])
@@ -89,14 +128,34 @@ def test_should_look_for_fakes_in_the_configured_folders(run: Run, pytester: pyt
 
 def test_should_look_for_fakes_in_the_tests_folder_by_default(pytester: pytest.Pytester) -> None:
     pytester.makepyfile(app=APP)
-    tests = pytester.mkpydir("tests")
+    # Without `__init__.py`: a package named "tests" is already loaded in this process.
+    tests = pytester.mkdir("tests")
     tests.joinpath("fakes.py").write_text("from app import Port\n" + fake("A"))
     tests.joinpath("test_it.py").write_text("from app import *\ndef test_it(port: Port): assert port.call() == 'A'")
 
-    # In its own process: a package named "tests" is already loaded in this one.
-    result = pytester.runpytest_subprocess("-p", "no:asyncio", "-o", "pythonpath=.")
+    result = pytester.runpytest_inprocess("-p", "no:asyncio", "-o", "pythonpath=.")
 
     result.assert_outcomes(passed=1)
+
+
+def test_should_not_take_the_real_code_for_doubles(run: Run, pytester: pytest.Pytester) -> None:
+    pytester.makeini("[pytest]\ntestpaths = .\npythonpath = .")
+
+    result = run("def test_it(port: Port): port.call()", app=APP + fake("Real"))
+
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*Port has no test double*"])
+
+
+def test_should_load_the_fake_rather_than_a_file_of_the_same_name(run: Run, pytester: pytest.Pytester) -> None:
+    pytester.makeini("[pytest]\ntestpaths = checks\npythonpath = .\ndoubles_paths = doubles")
+    pytester.makepyfile(shared="raise SystemExit")
+    folder = pytester.mkdir("doubles")
+    folder.joinpath("shared.py").write_text("from app import Port\n" + fake("Shared"))
+    folder.joinpath("other.py").write_text("from app import Port\nclass Partial(Port): ...")
+    test = f"import sys\ndef test_it(port: Port): assert sys.path.count({str(folder)!r}) == 1"
+
+    run(test).assert_outcomes(passed=1)
 
 
 @pytest.mark.parametrize(
@@ -108,11 +167,27 @@ def test_should_look_for_fakes_in_the_tests_folder_by_default(pytester: pytest.P
             "shop/base": "class Base(Port):\n    size = 1",
             "shop/heir": "from checks.shop.base import Base\n" + fake("Found", parent="Base"),
         },
+        {
+            "shop/fakes": "import app\nfrom collections import namedtuple\n"
+            + "class Row(namedtuple('Row', 'size')): ...\n"
+            + fake("Port", parent="app.Port").replace('return "Port"', 'return "Found"'),
+        },
     ],
-    ids=["attribute of a module", "alias in a package", "through a parent in another file"],
+    ids=[
+        "attribute of a module",
+        "alias in a package",
+        "through a parent in another file",
+        "same name as its port",
+    ],
 )
 def test_should_find_an_heir_wherever_it_is_written(run: Run, fakes: dict[str, str]) -> None:
     run("def test_it(port: Port): assert port.call() == 'Found'", **fakes).assert_outcomes(passed=1)
+
+
+def test_should_ignore_the_class_that_a_decorator_replaced(run: Run) -> None:
+    """`@dataclass(slots=True)` returns a new class, and the first one stays an heir of the port for a while."""
+    doubles = f"from dataclasses import dataclass\n{fake('A')}\nreplaced = [A]\nA = dataclass(slots=True)(A)"
+    run("def test_it(port: Port): assert port.call() == 'A'", doubles=doubles).assert_outcomes(passed=1)
 
 
 def test_should_not_load_a_fake_twice(run: Run) -> None:
@@ -161,8 +236,22 @@ def test_should_limit_the_fakes_of_a_conftest_to_its_folder(run: Run) -> None:
 
 
 def test_should_let_existing_fixtures_win(run: Run) -> None:
-    test = "def test_it(service: Service, tmp_path: Port): assert service == 'mine'; assert tmp_path.exists()"
+    test = "def test_it(tmp_path: Port, service: Service): assert service == 'mine'; assert tmp_path.exists()"
     run(test, conftest="@pytest.fixture\ndef service(): return 'mine'").assert_outcomes(passed=1)
+
+
+def test_should_not_care_about_the_fixtures_of_another_folder(run: Run, pytester: pytest.Pytester) -> None:
+    pytester.makeini("[pytest]\ntestpaths = checks others\npythonpath = .")
+    pytester.mkdir("others").joinpath("conftest.py").write_text(
+        "import pytest\n@pytest.fixture\ndef service(): return 'theirs'"
+    )
+    run("def test_it(service: Service): assert isinstance(service, Service)").assert_outcomes(passed=1)
+
+
+def test_should_accept_a_plugin_that_lists_unknown_names(run: Run) -> None:
+    conftest = "class Odd:\n    def __dir__(self): return ['ghost']\n"
+    conftest += "def pytest_configure(config): config.pluginmanager.register(Odd())"
+    run("def test_it(service: Service): ...", conftest=conftest).assert_outcomes(passed=1)
 
 
 def test_should_serve_the_fixtures_of_a_conftest(run: Run) -> None:
@@ -245,7 +334,7 @@ def test_should_not_guess_a_plain_value(run: Run, annotation: str, shown: str) -
 SMTP = f"""{APP}
 class Smtp:
     timeout: int
-    def __init__(self, host: str): self.host = host
+    def __init__(self, host: str): self.host, self._secret = host, host
     def send(self): ...
 class Shop:
     def __init__(self, smtp: Smtp): self.smtp = smtp
@@ -253,7 +342,9 @@ class Shop:
 
 
 def test_should_not_need_the_value_of_an_object_that_is_never_used(run: Run) -> None:
-    run("def test_it(shop: Shop): assert isinstance(shop.smtp, Smtp)", app=SMTP).assert_outcomes(passed=1)
+    run(
+        "def test_it(shop: Shop): assert isinstance(shop.smtp, Smtp) and not hasattr(shop.smtp, '_secret')", app=SMTP
+    ).assert_outcomes(passed=1)
 
 
 def test_should_be_able_to_compare_and_print_an_object_that_lacks_a_value(run: Run) -> None:
@@ -296,6 +387,8 @@ def test_should_refuse_wider_scopes(run: Run) -> None:
 def test_should_keep_the_usual_error_for_unknown_fixtures(run: Run) -> None:
     run("def test_it(unknown): ...").stdout.fnmatch_lines(["*fixture 'unknown' not found*"])
     run("def test_it(typo: 'Prot'): ...").stdout.fnmatch_lines(["*fixture 'typo' not found*"])
+    test = "from pluggy import PluginManager\ndef test_it(library: PluginManager): ..."
+    run(test).stdout.fnmatch_lines(["*fixture 'library' not found*"])
 
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason="annotations are lazy since Python 3.14")

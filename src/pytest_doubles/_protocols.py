@@ -31,8 +31,7 @@ def is_port(cls: type) -> bool:
 
 
 def members_of(protocol: type) -> set[str]:
-    owners = [base for base in protocol.__mro__ if is_protocol(base) and base is not typing.Protocol]
-    names = {name for owner in owners for name in (*vars(owner), *annotated_names_of(owner))}
+    names = annotated_names_of(protocol).union(*map(vars, protocol.__mro__))
     return {name for name in names if not name.startswith("_") or name in USED_BY_SYNTAX}
 
 
@@ -58,7 +57,7 @@ def _has_member(candidate: type, protocol: type, name: str, specialize: Speciali
 
 
 def set_by_constructor(cls: type) -> tuple[str, ...]:
-    code = getattr(inspect.getattr_static(cls, "__init__", None), "__code__", None)
+    code = getattr(cls.__init__, "__code__", None)  # type: ignore[misc]
     return code.co_names if code else ()
 
 
@@ -84,17 +83,17 @@ def _has_fitting_types(offered: Callable[..., Any], expected: Callable[..., Any]
         given, wanted = hints_of(offered), hints_of(expected)
     except NameError:
         return True
-    pairs = {name: (specialize(hint), given.get(name, Any)) for name, hint in wanted.items()}
-    expected_return, double_return = pairs.pop("return", (Any, Any))
+    pairs = {name: (specialize(wanted[name]), given[name]) for name in wanted.keys() & given.keys()}
     # A double may accept more than its port, and return something more precise.
-    return _fits(double_return, expected_return) and all(
-        _fits(hint, double_hint) for hint, double_hint in pairs.values()
+    return all(
+        _fits(offered_hint, hint) if name == "return" else _fits(hint, offered_hint)
+        for name, (hint, offered_hint) in pairs.items()
     )
 
 
 def _fits(narrow: Any, wide: Any) -> bool:
     """Whether a type fits in another one. In doubt, yes: this only rules out clear mismatches."""
-    if narrow == wide or _fits_anything(narrow) or _fits_anything(wide):
+    if narrow == wide or Any in (narrow, wide):
         return True
     if typing.get_origin(narrow) in _UNIONS:
         return all(_fits(option, wide) for option in typing.get_args(narrow))
@@ -107,7 +106,3 @@ def _fits(narrow: Any, wide: Any) -> bool:
     except TypeError:
         return True
     return all(map(_fits, typing.get_args(narrow), typing.get_args(wide)))
-
-
-def _fits_anything(hint: Any) -> bool:
-    return hint is Any or isinstance(hint, typing.TypeVar)

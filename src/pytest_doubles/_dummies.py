@@ -36,11 +36,14 @@ def _members(cls: type, refuse: Refuse) -> dict[str, Any]:
             continue
         is_method = callable(getattr(cls, name, None))
         members[name] = _refusing_method(name, refuse) if is_method else _refusing_property(name, refuse)
-    constants = {
-        name for name, value in inspect.getmembers_static(cls) if not callable(value) and not hasattr(value, "__get__")
-    }
+    constants = {name for name, value in inspect.getmembers_static(cls) if _is_constant(value)}
     kept = {name: member for name, member in members.items() if name not in constants}
     return {**kept, **_USABLE, "__module__": __name__}
+
+
+def _is_constant(value: Any) -> bool:
+    """Such as `CURRENCY = "EUR"`, or a class written inside the port."""
+    return isinstance(value, type) or not (callable(value) or hasattr(value, "__get__"))
 
 
 def _refusing_method(name: str, refuse: Refuse) -> Callable[..., NoReturn]:

@@ -104,7 +104,7 @@ def _fixtures_of_plugins(manager: pytest.PytestPluginManager) -> set[str]:
 
 
 def _is_conftest(plugin: object) -> bool:
-    return isinstance(plugin, types.ModuleType) and Path(plugin.__file__ or "").name == "conftest.py"
+    return isinstance(plugin, types.ModuleType) and Path(str(plugin.__file__)).name == "conftest.py"
 
 
 def _asked_by(function: Callable[..., Any]) -> dict[str, Dependency]:

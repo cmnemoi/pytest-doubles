@@ -105,6 +105,15 @@ def test_should_compare_only_the_types_that_are_written(run: Run) -> None:
     run("def test_it(loose: Loose): assert loose.find('ada', 36)", app=app, fakes=fakes).assert_outcomes(passed=1)
 
 
+@pytest.mark.parametrize(
+    ("port", "double"), [("Any", "User"), ("User", "Any"), ("T", "User"), ("User", "T"), ("User | None", "Any")]
+)
+def test_should_accept_any_type_where_one_side_does_not_choose(run: Run, port: str, double: str) -> None:
+    app = f"{APP}\nfrom typing import Any\nclass Open(Protocol):\n def swap(self, item: {port}) -> {port}: ...\n"
+    fakes = f"class F:\n def swap(self, item: {double}) -> {double}: return item"
+    run("def test_it(open: Open): assert open.swap(1) == 1", app=app, fakes=fakes).assert_outcomes(passed=1)
+
+
 def test_should_accept_a_static_method(run: Run) -> None:
     fakes = "class F:\n find = staticmethod(lambda name: name)\n def save(self, item): ..."
     run("def test_it(users: Users): assert users.find('ada') == 'ada'", app=APP, fakes=fakes).assert_outcomes(passed=1)

@@ -105,6 +105,27 @@ def test_it(service, port: Mock): assert service.port is port and isinstance(por
     run(test, app=APP).assert_outcomes(passed=1)
 
 
+def test_should_give_the_type_found_in_a_fixture_to_the_other_objects(run: Run) -> None:
+    test = """
+from unittest.mock import Mock
+class Gate:
+    def __init__(self, way: Port): self.way = way
+@pytest.fixture
+def service(port: Port): return Service(port)
+def test_it(service, gate: Gate, port: Mock): assert gate.way is port
+"""
+    run(test, app=APP).assert_outcomes(passed=1)
+
+
+def test_should_not_get_lost_in_a_circular_graph(run: Run) -> None:
+    app = (
+        f"{APP}\nclass Egg:\n    def __init__(self, hen: 'Hen'): ...\nclass Hen:\n    def __init__(self, egg: Egg): ..."
+    )
+    result = run("from unittest.mock import Mock\ndef test_it(hen: Hen, port: Mock): ...", app=app)
+
+    result.stdout.fnmatch_lines(["*Circular dependency: Hen -> Egg -> Hen*"])
+
+
 def test_should_give_the_mock_of_a_fixture_to_wire(run: Run) -> None:
     test = """
 from unittest.mock import Mock

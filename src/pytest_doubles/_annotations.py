@@ -50,17 +50,18 @@ def signature_of(factory: Callable[..., Any]) -> inspect.Signature:
 def _annotated_function_of(factory: Callable[..., Any]) -> Callable[..., Any]:
     if not isinstance(factory, type):
         return factory
-    constructor = factory.__init__ if factory.__init__ is not object.__init__ else factory.__new__  # type: ignore[misc]
-    return typing.cast(Callable[..., Any], constructor)
+    constructor: Callable[..., Any] = factory.__init__  # type: ignore[misc]
+    return constructor if constructor is not object.__init__ else factory.__new__
 
 
 def _hints_with_type_checking_imports(function: Callable[..., Any]) -> dict[str, Any]:
     function = inspect.unwrap(function)
-    names = _type_checking_names(sys.modules[function.__module__])
+    module = sys.modules[function.__module__]
+    names = _type_checking_names(module)
     if sys.version_info < (3, 14):
         return typing.get_type_hints(function, localns=names)  # pragma: no cover (Python 3.13 and older)
     # Annotations are lazy since 3.14: evaluating them fails before any extra name can be given.
-    scope = {**getattr(function, "__globals__", {}), **names}
+    scope = {**vars(module), **names}
     # The source comes from a module that Python has already run.
     return {name: eval(source, scope) for name, source in _raw_annotations(function).items()}  # noqa: S307
 

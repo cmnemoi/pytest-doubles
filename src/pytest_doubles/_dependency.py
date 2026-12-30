@@ -57,7 +57,7 @@ class Dependency:
         values = dict(zip(_type_variables(self.cls), self.arguments, strict=False))
         if annotation in values:
             return values[annotation]
-        variables = getattr(annotation, "__parameters__", ()) if typing.get_origin(annotation) else ()
+        variables = annotation.__parameters__ if typing.get_origin(annotation) else ()
         return annotation[tuple(values.get(variable, variable) for variable in variables)] if variables else annotation
 
     def implemented_by(self, candidate: type) -> "Dependency | None":
