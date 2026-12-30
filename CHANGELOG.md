@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.2.2 (2026-12-30)
+
+### Bug Fixes
+
+- Ignore the test files that Python cannot read
+  ([`f7c8a19`](https://github.com/cmnemoi/pytest-doubles/commit/f7c8a19e938d144565b9d3a70ea1317c04846ea2))
+
+### Performance Improvements
+
+- Find the doubles once per session, without parsing the whole test suite
+  ([`c2acbfc`](https://github.com/cmnemoi/pytest-doubles/commit/c2acbfc1198bd476239caf015783f85514b547e5))
+
+
 ## v0.2.1 (2026-12-30)
 
 ### Bug Fixes
