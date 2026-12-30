@@ -19,10 +19,11 @@ test and passes it your test doubles.
 ![A test before and after the plugin. Before, it creates the orders, the payments, the carrier, the mailer, the clock and the refund policy by hand. After, it asks for the cancellation and the orders in its signature.](https://github.com/cmnemoi/pytest-doubles/raw/main/docs/assets/example.svg)
 
 - Add a dependency to `CancelOrder` tomorrow, and this test stays as it is.
-- The test does not mention the payments or the carrier. It fails if the code
-  uses them.
-- Prefer mocks? Write `payments: Mock`, and the code receives a mock of
-  `Payments`.
+- You only mention what the test is about. The plugin passes your fakes for the
+  rest, or a dummy where you have none. A dummy makes the test fail if the code
+  uses it.
+- We recommend fakes, but `unittest.mock` works too: write `payments: Mock`, and
+  the code receives a mock of `Payments`.
 
 Install it, then [write your first test](https://pytest-doubles.cmnemoi.com/get-started/).
 You need Python 3.11 and pytest 9.1, or newer versions.

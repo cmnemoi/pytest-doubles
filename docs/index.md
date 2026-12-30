@@ -27,7 +27,7 @@ You need Python 3.11 and pytest 9.1, or newer versions.
 ## What you get
 
 - **You add a dependency, and your tests stay as they are.** The constructor changes in one place: your application.
-- **You only mention what the test is about.** A dependency that the test never uses receives a dummy, without a line from you.
+- **You only mention what the test is about.** If the test never uses a dependency, you do not declare it or write a double for it: the plugin passes a dummy.
 - **A forgotten double makes the test fail.** The message names the method that the code called, even if a `try`/`except` hid the problem:
 
     ```text
@@ -36,7 +36,7 @@ You need Python 3.11 and pytest 9.1, or newer versions.
     ```
 
 - **Your application does not know the plugin.** It has no decorator to add, no container to configure and nothing to import.
-- **Fakes or mocks, as you prefer.** Write `mailer: Mock` in the signature, and the code receives a mock of `Mailer`.
+- **Fakes or mocks.** We recommend fakes, but `unittest.mock` works too. Write `mailer: Mock` in the signature, and the code receives a mock of `Mailer`.
 
 [See each advantage with an example](why.md).
 
