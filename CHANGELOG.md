@@ -2,6 +2,23 @@
 
 <!-- version list -->
 
+## v0.2.4 (2026-12-30)
+
+### Bug Fixes
+
+- Do not take a protocol or a metaclass for a double
+  ([`3756c0e`](https://github.com/cmnemoi/pytest-doubles/commit/3756c0e3b13e30230c13a8740a536e21c84881b7))
+
+- Ignore a file of the tests that Python cannot import
+  ([`74b9dc2`](https://github.com/cmnemoi/pytest-doubles/commit/74b9dc2e42ac83e992739786abebd2ca909ecf8f))
+
+- Leave the lazy objects of a test file asleep
+  ([`7eccba5`](https://github.com/cmnemoi/pytest-doubles/commit/7eccba5b3bdec55a5695659a7e495a4f4ba7e704))
+
+- Read the annotations and constructors of real projects
+  ([`0d85136`](https://github.com/cmnemoi/pytest-doubles/commit/0d8513614fa95cf5596d22e846156a1382a53a1c))
+
+
 ## v0.2.3 (2026-12-30)
 
 ### Bug Fixes
