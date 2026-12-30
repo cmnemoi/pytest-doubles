@@ -16,9 +16,13 @@
 A [pytest](https://docs.pytest.org/) plugin that builds the object you want to
 test and passes it your test doubles.
 
-![A test before and after the plugin. Before, it creates the clock, the mailer, the welcome message and the sign-up by hand. After, it asks for the sign-up and the mailer in its signature.](https://github.com/cmnemoi/pytest-doubles/raw/main/docs/assets/example.svg)
+![A test before and after the plugin. Before, it creates the orders, the payments, the carrier, the mailer, the clock and the refund policy by hand. After, it asks for the cancellation and the orders in its signature.](https://github.com/cmnemoi/pytest-doubles/raw/main/docs/assets/example.svg)
 
-Add a dependency to `SignUp` tomorrow, and this test stays as it is.
+- Add a dependency to `CancelOrder` tomorrow, and this test stays as it is.
+- The test does not mention the payments or the carrier. It fails if the code
+  uses them.
+- Prefer mocks? Write `payments: Mock`, and the code receives a mock of
+  `Payments`.
 
 Install it, then [write your first test](https://pytest-doubles.cmnemoi.com/get-started/).
 You need Python 3.11 and pytest 9.1, or newer versions.
@@ -29,9 +33,10 @@ uv add --dev pytest-doubles
 
 ## Documentation
 
+- [Why pytest-doubles](https://pytest-doubles.cmnemoi.com/why/), with an example of each advantage
 - [Change a test double for one test](https://pytest-doubles.cmnemoi.com/change-a-double/), or use a mock
 - [How arguments are resolved](https://pytest-doubles.cmnemoi.com/resolution/), and the known limits
-- [Compared with mocks, fixtures and containers](https://pytest-doubles.cmnemoi.com/comparison/)
+- [Compared with fixtures, mocks and containers](https://pytest-doubles.cmnemoi.com/comparison/)
 
 The project is young: the API can change between 0.x versions. The
 [changelog](https://github.com/cmnemoi/pytest-doubles/blob/main/CHANGELOG.md)

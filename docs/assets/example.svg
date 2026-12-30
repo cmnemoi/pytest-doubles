@@ -1,88 +1,116 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 735 382" width="735" height="382" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 915 407" width="915" height="407" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">
 <defs><linearGradient id="backdrop" x2="1" y2="1"><stop stop-color="#4051b5"/><stop offset="1" stop-color="#7e8fe6"/></linearGradient></defs>
-<rect width="735" height="382" rx="12" fill="url(#backdrop)"/>
-<rect x="28" y="28" width="679" height="326" rx="10" fill="#0d1117"/>
+<rect width="915" height="407" rx="12" fill="url(#backdrop)"/>
+<rect x="28" y="28" width="859" height="351" rx="10" fill="#0d1117"/>
 <circle cx="48" cy="49" r="6" fill="#ff5f56"/>
 <circle cx="68" cy="49" r="6" fill="#ffbd2e"/>
 <circle cx="88" cy="49" r="6" fill="#27c93f"/>
-<text x="367" y="54" text-anchor="middle" font-size="13" fill="#8b949e">tests/test_sign_up.py</text>
-<rect x="28" y="86" width="679" height="25" fill="#f8514930"/>
+<text x="457" y="54" text-anchor="middle" font-size="13" fill="#8b949e">tests/test_cancel_twice.py</text>
+<rect x="28" y="86" width="859" height="25" fill="#f8514930"/>
 <text x="48" y="103" fill="#ff7b72">-</text>
 <text x="76" y="103" textLength="27" fill="#ff7b72">def</text>
-<text x="112" y="103" textLength="216" fill="#d2a8ff">test_welcomes_a_new_user</text>
-<text x="328" y="103" textLength="9" fill="#e6edf3">(</text>
-<text x="337" y="103" textLength="9" fill="#e6edf3">)</text>
-<text x="346" y="103" textLength="9" fill="#e6edf3">:</text>
-<rect x="28" y="111" width="679" height="25" fill="#f8514930"/>
+<text x="112" y="103" textLength="234" fill="#d2a8ff">test_cancels_an_order_once</text>
+<text x="346" y="103" textLength="9" fill="#e6edf3">(</text>
+<text x="355" y="103" textLength="9" fill="#e6edf3">)</text>
+<text x="364" y="103" textLength="9" fill="#e6edf3">:</text>
+<rect x="28" y="111" width="859" height="25" fill="#f8514930"/>
 <text x="48" y="128" fill="#ff7b72">-</text>
-<text x="112" y="128" textLength="45" fill="#e6edf3">clock</text>
-<text x="166" y="128" textLength="9" fill="#ff7b72">=</text>
-<text x="184" y="128" textLength="81" fill="#e6edf3">FakeClock</text>
-<text x="265" y="128" textLength="9" fill="#e6edf3">(</text>
-<text x="274" y="128" textLength="9" fill="#e6edf3">)</text>
-<rect x="28" y="136" width="679" height="25" fill="#f8514930"/>
+<text x="112" y="128" textLength="54" fill="#e6edf3">orders</text>
+<text x="175" y="128" textLength="9" fill="#ff7b72">=</text>
+<text x="193" y="128" textLength="126" fill="#e6edf3">InMemoryOrders</text>
+<text x="319" y="128" textLength="9" fill="#e6edf3">(</text>
+<text x="328" y="128" textLength="9" fill="#e6edf3">)</text>
+<rect x="28" y="136" width="859" height="25" fill="#f8514930"/>
 <text x="48" y="153" fill="#ff7b72">-</text>
-<text x="112" y="153" textLength="54" fill="#e6edf3">mailer</text>
-<text x="175" y="153" textLength="9" fill="#ff7b72">=</text>
-<text x="193" y="153" textLength="90" fill="#e6edf3">FakeMailer</text>
-<text x="283" y="153" textLength="9" fill="#e6edf3">(</text>
-<text x="292" y="153" textLength="9" fill="#e6edf3">)</text>
-<rect x="28" y="161" width="679" height="25" fill="#f8514930"/>
+<text x="112" y="153" textLength="108" fill="#e6edf3">cancel_order</text>
+<text x="229" y="153" textLength="9" fill="#ff7b72">=</text>
+<text x="247" y="153" textLength="99" fill="#e6edf3">CancelOrder</text>
+<text x="346" y="153" textLength="9" fill="#e6edf3">(</text>
+<rect x="28" y="161" width="859" height="25" fill="#f8514930"/>
 <text x="48" y="178" fill="#ff7b72">-</text>
-<text x="112" y="178" textLength="63" fill="#e6edf3">welcome</text>
-<text x="184" y="178" textLength="9" fill="#ff7b72">=</text>
-<text x="202" y="178" textLength="63" fill="#e6edf3">Welcome</text>
-<text x="265" y="178" textLength="9" fill="#e6edf3">(</text>
-<text x="274" y="178" textLength="45" fill="#e6edf3">clock</text>
-<text x="319" y="178" textLength="9" fill="#e6edf3">)</text>
-<rect x="28" y="186" width="679" height="25" fill="#f8514930"/>
+<text x="148" y="178" textLength="54" fill="#e6edf3">orders</text>
+<text x="202" y="178" textLength="9" fill="#e6edf3">,</text>
+<text x="220" y="178" textLength="108" fill="#e6edf3">FakePayments</text>
+<text x="328" y="178" textLength="9" fill="#e6edf3">(</text>
+<text x="337" y="178" textLength="9" fill="#e6edf3">)</text>
+<text x="346" y="178" textLength="9" fill="#e6edf3">,</text>
+<text x="364" y="178" textLength="99" fill="#e6edf3">FakeCarrier</text>
+<text x="463" y="178" textLength="9" fill="#e6edf3">(</text>
+<text x="472" y="178" textLength="9" fill="#e6edf3">)</text>
+<text x="481" y="178" textLength="9" fill="#e6edf3">,</text>
+<text x="499" y="178" textLength="90" fill="#e6edf3">FakeMailer</text>
+<text x="589" y="178" textLength="9" fill="#e6edf3">(</text>
+<text x="598" y="178" textLength="9" fill="#e6edf3">)</text>
+<text x="607" y="178" textLength="9" fill="#e6edf3">,</text>
+<text x="625" y="178" textLength="108" fill="#e6edf3">RefundPolicy</text>
+<text x="733" y="178" textLength="9" fill="#e6edf3">(</text>
+<text x="742" y="178" textLength="81" fill="#e6edf3">FakeClock</text>
+<text x="823" y="178" textLength="9" fill="#e6edf3">(</text>
+<text x="832" y="178" textLength="9" fill="#e6edf3">)</text>
+<text x="841" y="178" textLength="9" fill="#e6edf3">)</text>
+<rect x="28" y="186" width="859" height="25" fill="#f8514930"/>
 <text x="48" y="203" fill="#ff7b72">-</text>
-<text x="112" y="203" textLength="63" fill="#e6edf3">sign_up</text>
-<text x="184" y="203" textLength="9" fill="#ff7b72">=</text>
-<text x="202" y="203" textLength="54" fill="#e6edf3">SignUp</text>
-<text x="256" y="203" textLength="9" fill="#e6edf3">(</text>
-<text x="265" y="203" textLength="63" fill="#e6edf3">welcome</text>
-<text x="328" y="203" textLength="9" fill="#e6edf3">,</text>
-<text x="346" y="203" textLength="54" fill="#e6edf3">mailer</text>
-<text x="400" y="203" textLength="9" fill="#e6edf3">)</text>
-<rect x="28" y="211" width="679" height="25" fill="#f8514930"/>
+<text x="112" y="203" textLength="9" fill="#e6edf3">)</text>
+<rect x="28" y="211" width="859" height="25" fill="#f8514930"/>
 <text x="48" y="228" fill="#ff7b72">-</text>
-<rect x="28" y="236" width="679" height="25" fill="#3fb95030"/>
+<rect x="28" y="236" width="859" height="25" fill="#3fb95030"/>
 <text x="48" y="253" fill="#56d364">+</text>
 <text x="76" y="253" textLength="27" fill="#ff7b72">def</text>
-<text x="112" y="253" textLength="216" fill="#d2a8ff">test_welcomes_a_new_user</text>
-<text x="328" y="253" textLength="9" fill="#e6edf3">(</text>
-<text x="337" y="253" textLength="63" fill="#e6edf3">sign_up</text>
-<text x="400" y="253" textLength="9" fill="#e6edf3">:</text>
-<text x="418" y="253" textLength="54" fill="#e6edf3">SignUp</text>
-<text x="472" y="253" textLength="9" fill="#e6edf3">,</text>
-<text x="490" y="253" textLength="54" fill="#e6edf3">mailer</text>
-<text x="544" y="253" textLength="9" fill="#e6edf3">:</text>
-<text x="562" y="253" textLength="90" fill="#e6edf3">FakeMailer</text>
-<text x="652" y="253" textLength="9" fill="#e6edf3">)</text>
-<text x="661" y="253" textLength="9" fill="#e6edf3">:</text>
-<text x="112" y="278" textLength="63" fill="#e6edf3">sign_up</text>
-<text x="175" y="278" textLength="9" fill="#ff7b72">.</text>
-<text x="184" y="278" textLength="63" fill="#e6edf3">execute</text>
-<text x="247" y="278" textLength="9" fill="#e6edf3">(</text>
-<text x="256" y="278" textLength="9" fill="#a5d6ff">"</text>
-<text x="265" y="278" textLength="27" fill="#a5d6ff">ada</text>
-<text x="292" y="278" textLength="9" fill="#a5d6ff">"</text>
-<text x="301" y="278" textLength="9" fill="#e6edf3">)</text>
-<text x="112" y="328" textLength="54" fill="#ff7b72">assert</text>
-<text x="175" y="328" textLength="54" fill="#e6edf3">mailer</text>
-<text x="229" y="328" textLength="9" fill="#ff7b72">.</text>
-<text x="238" y="328" textLength="36" fill="#e6edf3">sent</text>
-<text x="283" y="328" textLength="18" fill="#ff7b72">==</text>
-<text x="310" y="328" textLength="9" fill="#e6edf3">[</text>
-<text x="319" y="328" textLength="9" fill="#e6edf3">(</text>
-<text x="328" y="328" textLength="9" fill="#a5d6ff">"</text>
-<text x="337" y="328" textLength="27" fill="#a5d6ff">ada</text>
-<text x="364" y="328" textLength="9" fill="#a5d6ff">"</text>
-<text x="373" y="328" textLength="9" fill="#e6edf3">,</text>
-<text x="391" y="328" textLength="9" fill="#a5d6ff">"</text>
-<text x="400" y="328" textLength="198" fill="#a5d6ff">Welcome, class of 2024</text>
-<text x="598" y="328" textLength="9" fill="#a5d6ff">"</text>
-<text x="607" y="328" textLength="9" fill="#e6edf3">)</text>
-<text x="616" y="328" textLength="9" fill="#e6edf3">]</text>
+<text x="112" y="253" textLength="234" fill="#d2a8ff">test_cancels_an_order_once</text>
+<text x="346" y="253" textLength="9" fill="#e6edf3">(</text>
+<text x="355" y="253" textLength="108" fill="#e6edf3">cancel_order</text>
+<text x="463" y="253" textLength="9" fill="#e6edf3">:</text>
+<text x="481" y="253" textLength="99" fill="#e6edf3">CancelOrder</text>
+<text x="580" y="253" textLength="9" fill="#e6edf3">,</text>
+<text x="598" y="253" textLength="54" fill="#e6edf3">orders</text>
+<text x="652" y="253" textLength="9" fill="#e6edf3">:</text>
+<text x="670" y="253" textLength="126" fill="#e6edf3">InMemoryOrders</text>
+<text x="796" y="253" textLength="9" fill="#e6edf3">)</text>
+<text x="805" y="253" textLength="9" fill="#e6edf3">:</text>
+<text x="112" y="278" textLength="54" fill="#e6edf3">orders</text>
+<text x="166" y="278" textLength="9" fill="#ff7b72">.</text>
+<text x="175" y="278" textLength="36" fill="#e6edf3">save</text>
+<text x="211" y="278" textLength="9" fill="#e6edf3">(</text>
+<text x="220" y="278" textLength="45" fill="#e6edf3">Order</text>
+<text x="265" y="278" textLength="9" fill="#e6edf3">(</text>
+<text x="274" y="278" textLength="9" fill="#a5d6ff">"</text>
+<text x="283" y="278" textLength="36" fill="#a5d6ff">A-42</text>
+<text x="319" y="278" textLength="9" fill="#a5d6ff">"</text>
+<text x="328" y="278" textLength="9" fill="#e6edf3">,</text>
+<text x="346" y="278" textLength="9" fill="#a5d6ff">"</text>
+<text x="355" y="278" textLength="27" fill="#a5d6ff">ada</text>
+<text x="382" y="278" textLength="9" fill="#a5d6ff">"</text>
+<text x="391" y="278" textLength="9" fill="#e6edf3">,</text>
+<text x="409" y="278" textLength="18" fill="#a5d6ff">90</text>
+<text x="427" y="278" textLength="9" fill="#e6edf3">,</text>
+<text x="445" y="278" textLength="36" fill="#e6edf3">date</text>
+<text x="481" y="278" textLength="9" fill="#e6edf3">(</text>
+<text x="490" y="278" textLength="36" fill="#a5d6ff">2024</text>
+<text x="526" y="278" textLength="9" fill="#e6edf3">,</text>
+<text x="544" y="278" textLength="9" fill="#a5d6ff">1</text>
+<text x="553" y="278" textLength="9" fill="#e6edf3">,</text>
+<text x="571" y="278" textLength="9" fill="#a5d6ff">1</text>
+<text x="580" y="278" textLength="9" fill="#e6edf3">)</text>
+<text x="589" y="278" textLength="9" fill="#e6edf3">,</text>
+<text x="607" y="278" textLength="108" fill="#e6edf3">is_cancelled</text>
+<text x="715" y="278" textLength="9" fill="#ff7b72">=</text>
+<text x="724" y="278" textLength="36" fill="#79c0ff">True</text>
+<text x="760" y="278" textLength="9" fill="#e6edf3">)</text>
+<text x="769" y="278" textLength="9" fill="#e6edf3">)</text>
+<text x="112" y="328" textLength="36" fill="#ff7b72">with</text>
+<text x="157" y="328" textLength="54" fill="#e6edf3">pytest</text>
+<text x="211" y="328" textLength="9" fill="#ff7b72">.</text>
+<text x="220" y="328" textLength="54" fill="#e6edf3">raises</text>
+<text x="274" y="328" textLength="9" fill="#e6edf3">(</text>
+<text x="283" y="328" textLength="144" fill="#e6edf3">AlreadyCancelled</text>
+<text x="427" y="328" textLength="9" fill="#e6edf3">)</text>
+<text x="436" y="328" textLength="9" fill="#e6edf3">:</text>
+<text x="148" y="353" textLength="108" fill="#e6edf3">cancel_order</text>
+<text x="256" y="353" textLength="9" fill="#ff7b72">.</text>
+<text x="265" y="353" textLength="63" fill="#e6edf3">execute</text>
+<text x="328" y="353" textLength="9" fill="#e6edf3">(</text>
+<text x="337" y="353" textLength="9" fill="#a5d6ff">"</text>
+<text x="346" y="353" textLength="36" fill="#a5d6ff">A-42</text>
+<text x="382" y="353" textLength="9" fill="#a5d6ff">"</text>
+<text x="391" y="353" textLength="9" fill="#e6edf3">)</text>
 </svg>

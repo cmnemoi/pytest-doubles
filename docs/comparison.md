@@ -1,35 +1,87 @@
-# Compared with mocks, fixtures and containers
+# Compared with the other solutions
 
-pytest-doubles builds the class you test and passes it your test doubles: fakes you wrote, or mocks. If your tests already build their objects in one line, it brings you little.
+You can test a class that receives its dependencies in several ways. This page compares them on the same example: `CancelOrder`, which needs five objects.
 
-## `unittest.mock`
+| | pytest-doubles | Constructor called by hand | Pytest fixtures | `mock.patch` | Injection container |
+|---|---|---|---|---|---|
+| **You add a dependency to the class** | ✅ Nothing to change | ❌ Each test that builds the class breaks | ⚠️ You change the fixture of the class | ❌ The new one runs for real until you patch it | ⚠️ You add a provider for the tests |
+| **The test does not use a dependency** | ✅ You do not mention it | ❌ You build it and pass it | ⚠️ You write a fixture for it once | ⚠️ You patch it, or the real one runs | ⚠️ You write a provider for it once |
+| **You forgot a double** | ✅ The test fails and names the method | ✅ Python refuses to build the class | ✅ Pytest names the missing fixture | ❌ The real code runs | ⚠️ The real code runs if the container knows it |
+| **What the test shows** | ✅ The dependencies that matter | ❌ All the dependencies | ✅ The fixtures it asks for | ❌ Import paths, as strings | ⚠️ The container and its overrides |
+| **You rename or move a class** | ✅ Your editor updates the tests | ✅ Your editor updates the tests | ⚠️ Fixtures are linked by name | ❌ The strings break | ✅ Your editor updates the tests |
+| **Change in your application** | ✅ None | ✅ None | ✅ None | ✅ None | ❌ It must use the container |
+| **Two objects need the same clock** | ✅ Automatic | ⚠️ You pass it twice | ✅ Automatic | ⚠️ You patch both modules | ✅ Automatic |
+| **Fakes** | ✅ | ✅ | ✅ | ⚠️ Possible, with `new=` | ✅ |
+| **Mocks** | ✅ `mailer: Mock` | ✅ | ✅ | ✅ | ✅ |
+| **A dependency created inside the class** | ❌ | ❌ | ❌ | ✅ | ❌ |
+| **A plain value, such as `batch_size: int`** | ⚠️ You call [`wire`](change-a-double.md#pass-a-plain-value-or-call-a-function) | ✅ | ✅ | ✅ | ⚠️ You give it its own type |
+| **Objects kept for several tests** | ❌ One test | ✅ | ✅ `scope="session"` | ✅ | ✅ |
+| **What a new colleague must learn** | ⚠️ [Where the objects come from](resolution.md) | ✅ Nothing | ⚠️ Where the fixtures are | ⚠️ Which path to patch | ❌ The container |
 
-A mock replaces an object and records the calls it receives. Your tests then describe which methods your code calls, and with which arguments. A fake is a small working implementation, so your tests check what happened: a mail is in the outbox.
+## Constructors called by hand
 
-You write and maintain fakes yourself. In exchange, one fake serves many tests.
+This is where most projects start, and it needs no tool:
 
-The plugin accepts both. It uses your fakes by default, and [a mock when the test asks for one](change-a-double.md#use-a-mock). We recommend fakes: a test that lists the calls of your code breaks when you reorganise that code.
+```python
+def test_cancels_an_order_once():
+    orders = InMemoryOrders()
+    cancel_order = CancelOrder(
+        orders,
+        FakePayments(),
+        FakeCarrier(),
+        FakeMailer(),
+        RefundPolicy(FakeClock()),
+    )
+```
+
+**Choose it** when your classes have one or two dependencies that rarely change. You see everything, and a debugger holds no surprise.
+
+**It hurts** when the application grows. A sixth parameter breaks each test that builds the class, and you repair them one by one with an object they do not care about. Teams often write a `build_cancel_order()` helper to avoid it, then one helper per class. The plugin replaces those helpers.
 
 ## Pytest fixtures
 
-Fixtures can do all of this. You write one per class, and each one lists the dependencies of that class:
+Fixtures can do all of this. You write one per class, and each one repeats the constructor:
 
 ```python
 @pytest.fixture
-def sign_up(welcome, mailer):
-    return SignUp(welcome, mailer)
+def cancel_order(orders, payments, carrier, mailer, refund_policy):
+    return CancelOrder(orders, payments, carrier, mailer, refund_policy)
 ```
 
-The constructor already says the same thing. The plugin reads it, and leaves you the fixtures that prepare something.
+**Choose them** when an object takes several steps to prepare, or must live longer than a test, such as a database container.
 
-## Dependency injection containers
+**They hurt** when you maintain one for each class of your application, only to repeat what its constructor says. The plugin reads the constructor, and leaves you the fixtures that prepare something. [Both work together](change-a-double.md#prepare-a-double).
 
-[dishka](https://github.com/reagento/dishka), [wireup](https://github.com/maldoinc/wireup) and [svcs](https://github.com/hynek/svcs) build your objects in production, and let you override some of them in tests. pytest-doubles only runs in tests. You can use it with a container, or with constructors called by hand.
+## `unittest.mock`
+
+`mock.patch` replaces a name in a module while the test runs. A mock records the calls it receives, and the test checks them.
+
+**Choose `mock.patch`** for code that creates its own dependencies and that you cannot change: it is the only solution of this page that works there.
+
+**It hurts** when you reorganise your code. The test knows the path of each import and the calls between your classes, so it breaks although the behaviour is the same. A patch on the wrong path does nothing, and the real code runs.
+
+If you like mocks but not `patch`, [ask for a `Mock` in the signature](change-a-double.md#use-a-mock). We still recommend fakes: a fake is a small working implementation, so your tests check a result, such as a refund of 90, rather than a list of calls.
+
+## Injection containers
+
+[dishka](https://github.com/reagento/dishka), [wireup](https://github.com/maldoinc/wireup) and [svcs](https://github.com/hynek/svcs) build your objects in production, and let you replace some of them in tests.
+
+**Choose one** if building your application has become a problem in production too. pytest-doubles only runs in tests, and works on the classes that a container builds.
+
+**It hurts** to add one only for the tests: your application then depends on it.
 
 ## Nullables
 
-James Shore's [Testing Without Mocks](https://www.jamesshore.com/v2/projects/nullables/testing-without-mocks) has the same goal: run your real code and check the state. It puts the off switch in the production classes. Here, fakes stay in the tests and production code does not change.
+James Shore's [Testing Without Mocks](https://www.jamesshore.com/v2/projects/nullables/testing-without-mocks) has the same goal as this plugin: run your real code and check the result. It puts the off switch in the production classes. Here, test doubles stay in the tests and production code does not change.
 
-## A fake can be wrong
+## When you do not need pytest-doubles
 
-A `FakeMailer` that accepts what the real server refuses gives you a passing test and a broken application. Run the same tests against the fake and the real implementation to catch that. The plugin does not help you with it yet.
+- Your classes have one or two dependencies, and your tests build them in one line.
+- Your classes create their dependencies themselves, and you do not plan to change that.
+- Your constructors have no type annotations.
+
+## What the plugin does not solve
+
+- **A fake can be wrong.** A `FakePayments` that accepts what the real provider refuses gives you a passing test and a broken application. Run the same tests against the fake and the real implementation to catch that. The plugin does not help you with it yet.
+- **Someone must write the fakes.** One fake serves many tests, but it is code to maintain.
+- **The project is young.** The API can change between 0.x versions.

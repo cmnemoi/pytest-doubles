@@ -8,135 +8,176 @@ These examples use the shop of [Get started](get-started.md).
 
 Write the variant as a subclass of the usual fake, and ask for it by type:
 
-```python title="tests/test_mail_is_down.py"
+```python title="tests/test_payments_are_down.py"
+from datetime import date
+
 import pytest
 
-from shop import SignUp
-from tests.fakes import FakeMailer
+from shop.cancel_order import CancelOrder
+from shop.ports import Order
+from tests.fakes import FakeCarrier, FakePayments
+from tests.in_memory_orders import InMemoryOrders
 
 
-class BrokenMailer(FakeMailer):
-    def send(self, to: str, subject: str) -> None:
+class BrokenPayments(FakePayments):
+    def refund(self, order: Order, amount: int) -> None:
         raise ConnectionError
 
 
-def test_reports_a_broken_mail_server(sign_up: SignUp, mailer: BrokenMailer):
+def test_still_delivers_when_the_refund_fails(
+    cancel_order: CancelOrder, orders: InMemoryOrders, payments: BrokenPayments, carrier: FakeCarrier
+):
+    orders.save(Order("A-42", "ada", paid=90, placed_on=date(2024, 1, 1)))
+
     with pytest.raises(ConnectionError):
-        sign_up.execute("ada")
+        cancel_order.execute("A-42")
+
+    assert carrier.stopped == []
 ```
 
-## Prepare a fake
+## Prepare a double
 
 Write a fixture with a return type:
 
-```python title="tests/test_prepared.py"
-from datetime import datetime
+```python title="tests/test_late_refund.py"
+from datetime import date
 
 import pytest
 
-from shop import SignUp
-from tests.fakes import FakeClock, FakeMailer
+from shop.cancel_order import CancelOrder
+from shop.ports import Order
+from tests.fakes import FakeClock, FakePayments
+from tests.in_memory_orders import InMemoryOrders
 
 
 @pytest.fixture
-def clock() -> FakeClock:
-    clock = FakeClock()
-    clock.time = datetime(1999, 12, 31)
-    return clock
+def orders() -> InMemoryOrders:
+    orders = InMemoryOrders()
+    orders.save(Order("A-42", "ada", paid=90, placed_on=date(2024, 1, 1)))
+    return orders
 
 
-def test_welcomes_the_class_of_1999(sign_up: SignUp, clock: FakeClock, mailer: FakeMailer):
-    sign_up.execute("ada")
+def test_refunds_half_of_the_price_after_14_days(
+    cancel_order: CancelOrder, orders: InMemoryOrders, payments: FakePayments, clock: FakeClock
+):
+    clock.date = date(2024, 1, 16)
 
-    assert mailer.sent == [("ada", "Welcome, class of 1999")]
+    cancel_order.execute("A-42")
+
+    assert payments.refunds == {"A-42": 45}
 ```
 
-The test must ask for `clock`: a fixture that it does not request changes nothing.
+The test must ask for `orders`: a fixture that it does not request changes nothing.
 
 ## Try several values
 
-```python title="tests/test_years.py"
-from datetime import datetime
+```python title="tests/test_refund_policy.py"
+from datetime import date
 
 import pytest
 
-from shop import Clock, SignUp
-from tests.fakes import FakeMailer
+from shop.cancel_order import RefundPolicy
+from shop.ports import Clock, Order
 
 
 class FixedClock(Clock):
-    def __init__(self, year: int):
-        self.year = year
+    def __init__(self, day: int):
+        self.day = day
 
-    def now(self) -> datetime:
-        return datetime(self.year, 1, 1)
+    def today(self) -> date:
+        return date(2024, 1, self.day)
 
 
-@pytest.mark.parametrize("clock", [FixedClock(2000), FixedClock(2100)])
-def test_shows_the_year(sign_up: SignUp, clock: FixedClock, mailer: FakeMailer):
-    sign_up.execute("ada")
+@pytest.mark.parametrize(("clock", "refund"), [(FixedClock(15), 90), (FixedClock(16), 45)])
+def test_refunds_less_after_14_days(refund_policy: RefundPolicy, clock: FixedClock, refund: int):
+    order = Order("A-42", "ada", paid=90, placed_on=date(2024, 1, 1))
 
-    assert mailer.sent == [("ada", f"Welcome, class of {clock.year}")]
+    assert refund_policy.amount_for(order) == refund
 ```
 
-Pytest creates these instances once for the whole run. If your fake keeps state, parametrize its arguments and build it in a fixture.
+Pytest creates these instances once for the whole run. If your double keeps state, parametrize its arguments and build it in a fixture.
 
 ## Use a mock
 
 Ask for a `Mock` from `unittest.mock`, and give it the name of the constructor parameter it replaces:
 
 ```python title="tests/test_with_a_mock.py"
+from datetime import date
 from unittest.mock import Mock
 
-from shop import SignUp
+from shop.cancel_order import CancelOrder
+from shop.ports import Order
+from tests.in_memory_orders import InMemoryOrders
 
 
-def test_sends_one_mail(sign_up: SignUp, mailer: Mock):
-    sign_up.execute("ada")
+def test_tells_the_customer(cancel_order: CancelOrder, orders: InMemoryOrders, mailer: Mock):
+    orders.save(Order("A-42", "ada", paid=90, placed_on=date(2024, 1, 1)))
 
-    mailer.send.assert_called_once()
+    cancel_order.execute("A-42")
+
+    mailer.send.assert_called_once_with("ada", "Order A-42 is cancelled")
 ```
 
-`SignUp` has a parameter `mailer: Mailer`, so the plugin makes a mock of `Mailer`. This mock refuses the methods and arguments that `Mailer` does not have. All the classes of this test that need a `Mailer` receive it.
+`CancelOrder` has a parameter `mailer: Mailer`, so the plugin makes a mock of `Mailer`. This mock refuses the methods and arguments that `Mailer` does not have. The classes of this test that need a `Mailer` receive it, and the other parameters keep their usual doubles.
 
-To prepare the mock, set it up in the test, or write a fixture with the same name that returns your own. A mock accepts these calls and returns another mock when you did not choose a value, so it tells you less than a fake when the code is wrong.
+To prepare the mock, set it up in the test, or write a fixture with the same name that returns your own.
+
+We recommend fakes. A mock returns another mock when you did not choose a value, so it tells you less when the code is wrong.
 
 ## Use the real implementation
 
 Ask for its class, and the code receives it:
 
-```python title="tests/test_real_time.py"
-from datetime import datetime
+```python title="tests/test_real_clock.py"
+from datetime import date
 
-from shop import Clock, Welcome
+from shop.cancel_order import RefundPolicy
+from shop.ports import Clock, Order
 
 
 class SystemClock(Clock):  # usually imported from your application
-    def now(self) -> datetime:
-        return datetime.now()
+    def today(self) -> date:
+        return date.today()
 
 
-def test_uses_the_current_year(welcome: Welcome, clock: SystemClock):
-    assert str(datetime.now().year) in welcome.subject()
+def test_refunds_an_order_of_today(refund_policy: RefundPolicy, clock: SystemClock):
+    order = Order("A-42", "ada", paid=90, placed_on=date.today())
+
+    assert refund_policy.amount_for(order) == 90
 ```
 
 ## Pass a plain value, or call a function
 
 The plugin does not guess an `int`, a `str` or a `Path`. Use the `wire` fixture and pass them yourself:
 
-```python title="tests/test_app.py"
+```python title="tests/test_nightly_job.py"
+from datetime import date
+
 from pytest_doubles import Wire
-from shop import SignUp
+from shop.cancel_order import CancelOrder
+from shop.ports import Order
+from tests.fakes import FakePayments
+from tests.in_memory_orders import InMemoryOrders
 
 
-def create_app(sign_up: SignUp, debug: bool) -> dict[str, object]:
-    return {"sign_up": sign_up, "debug": debug}
+class CancelUnpaidOrders:  # usually imported from your application
+    def __init__(self, cancel_order: CancelOrder, batch_size: int):
+        self.cancel_order = cancel_order
+        self.batch_size = batch_size
+
+    def run(self, numbers: list[str]) -> None:
+        for number in numbers[: self.batch_size]:
+            self.cancel_order.execute(number)
 
 
-def test_creates_the_app(wire: Wire, sign_up: SignUp):
-    app = wire(create_app, debug=True)
+def test_stops_at_the_end_of_the_batch(wire: Wire, orders: InMemoryOrders, payments: FakePayments):
+    for number in ("A-1", "A-2", "A-3"):
+        orders.save(Order(number, "ada", paid=0, placed_on=date(2024, 1, 1)))
+    job = wire(CancelUnpaidOrders, batch_size=2)
 
-    assert app == {"sign_up": sign_up, "debug": True}
+    job.run(["A-1", "A-2", "A-3"])
+
+    assert list(payments.refunds) == ["A-1", "A-2"]
 ```
 
 `wire` shares its objects with the rest of the test.

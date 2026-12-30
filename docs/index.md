@@ -2,76 +2,47 @@
 
 A pytest plugin that builds the object you want to test and passes it your test doubles.
 
+```diff
+-def test_cancels_an_order_once():
+-    orders = InMemoryOrders()
+-    cancel_order = CancelOrder(
+-        orders, FakePayments(), FakeCarrier(), FakeMailer(), RefundPolicy(FakeClock())
+-    )
+-
++def test_cancels_an_order_once(cancel_order: CancelOrder, orders: InMemoryOrders):
+     orders.save(Order("A-42", "ada", 90, date(2024, 1, 1), is_cancelled=True))
+
+     with pytest.raises(AlreadyCancelled):
+         cancel_order.execute("A-42")
+```
+
+`CancelOrder` needs five objects, and this test is about one of them. The plugin reads the constructor, uses the `InMemoryOrders` you wrote, and takes care of the others.
+
 ```console
 uv add --dev pytest-doubles
 ```
 
 You need Python 3.11 and pytest 9.1, or newer versions.
 
-## Example
+## What you get
 
-Given an application:
+- **You add a dependency, and your tests stay as they are.** The constructor changes in one place: your application.
+- **You only mention what the test is about.** A dependency that the test never uses receives a dummy, without a line from you.
+- **A forgotten double makes the test fail.** The message names the method that the code called, even if a `try`/`except` hid the problem:
 
-```python title="shop.py"
-from abc import ABC, abstractmethod
+    ```text
+    Carrier.stop_delivery was used, but Carrier has no test double.
+    Write a class that inherits from Carrier in your tests, or give one with a fixture.
+    ```
 
+- **Your application does not know the plugin.** It has no decorator to add, no container to configure and nothing to import.
+- **Fakes or mocks, as you prefer.** Write `mailer: Mock` in the signature, and the code receives a mock of `Mailer`.
 
-class Mailer(ABC):
-    @abstractmethod
-    def send(self, to: str) -> None: ...
-
-
-class SignUp:
-    def __init__(self, mailer: Mailer):
-        self.mailer = mailer
-
-    def execute(self, name: str) -> None:
-        self.mailer.send(name)
-```
-
-and a fake in your tests:
-
-```python title="tests/fakes.py"
-from shop import Mailer
-
-
-class FakeMailer(Mailer):
-    def __init__(self) -> None:
-        self.sent: list[str] = []
-
-    def send(self, to: str) -> None:
-        self.sent.append(to)
-```
-
-you ask for both by type:
-
-```python title="tests/test_sign_up.py"
-from shop import SignUp
-from tests.fakes import FakeMailer
-
-
-def test_sends_a_mail(sign_up: SignUp, mailer: FakeMailer):
-    sign_up.execute("ada")
-
-    assert mailer.sent == ["ada"]
-```
-
-The plugin reads the constructor of `SignUp`, sees that it needs a `Mailer`, and finds `FakeMailer` because it inherits from it. The test and `SignUp` share the same instance.
-
-Add a dependency to `SignUp` tomorrow, and this test stays as it is.
-
-## When a test double is missing
-
-You only write the doubles your tests use. A dependency without one receives a dummy, and the test passes as long as the code does not touch it. When the code does, the test fails, even inside a `try`/`except`:
-
-```text
-Payments.charge was used, but Payments has no test double.
-Write a class that inherits from Payments in your tests, or give one with a fixture.
-```
+[See each advantage with an example](why.md).
 
 ## Where to go
 
 - New here? [Get started](get-started.md) takes you from an empty folder to a passing test.
 - One test needs a different setup? [Change a test double for one test](change-a-double.md).
 - Surprised by what you received? [How arguments are resolved](resolution.md).
-- Wondering whether you need it? [Compared with mocks, fixtures and containers](comparison.md).
+- Hesitating with another tool? [Compared with the other solutions](comparison.md).

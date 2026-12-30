@@ -1,10 +1,11 @@
--def test_welcomes_a_new_user():
--    clock = FakeClock()
--    mailer = FakeMailer()
--    welcome = Welcome(clock)
--    sign_up = SignUp(welcome, mailer)
+-def test_cancels_an_order_once():
+-    orders = InMemoryOrders()
+-    cancel_order = CancelOrder(
+-        orders, FakePayments(), FakeCarrier(), FakeMailer(), RefundPolicy(FakeClock())
+-    )
 -
-+def test_welcomes_a_new_user(sign_up: SignUp, mailer: FakeMailer):
-     sign_up.execute("ada")
++def test_cancels_an_order_once(cancel_order: CancelOrder, orders: InMemoryOrders):
+     orders.save(Order("A-42", "ada", 90, date(2024, 1, 1), is_cancelled=True))
 
-     assert mailer.sent == [("ada", "Welcome, class of 2024")]
+     with pytest.raises(AlreadyCancelled):
+         cancel_order.execute("A-42")

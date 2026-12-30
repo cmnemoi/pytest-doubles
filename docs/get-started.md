@@ -1,6 +1,6 @@
 # Get started
 
-You will test a small shop that welcomes its new users by mail. Create an empty project:
+You will test a small shop where customers can cancel an order. Create an empty project:
 
 ```console
 uv init --bare shop && cd shop
@@ -9,16 +9,39 @@ uv add --dev pytest-doubles
 
 ## 1. The application
 
-`SignUp` needs a mail server and the current time. Two abstract classes stand for them, and `SignUp` receives them in its constructor.
+To cancel an order, the shop talks to a database, a payment provider, a carrier and a mail server. It also needs today's date. An abstract class stands for each of them:
 
-```python title="shop.py"
+```python title="shop/ports.py"
 from abc import ABC, abstractmethod
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import date
 
 
-class Clock(ABC):
+@dataclass
+class Order:
+    number: str
+    customer: str
+    paid: int
+    placed_on: date
+    is_cancelled: bool = False
+
+
+class Orders(ABC):
     @abstractmethod
-    def now(self) -> datetime: ...
+    def get(self, number: str) -> Order: ...
+
+    @abstractmethod
+    def save(self, order: Order) -> None: ...
+
+
+class Payments(ABC):
+    @abstractmethod
+    def refund(self, order: Order, amount: int) -> None: ...
+
+
+class Carrier(ABC):
+    @abstractmethod
+    def stop_delivery(self, order: Order) -> None: ...
 
 
 class Mailer(ABC):
@@ -26,69 +49,97 @@ class Mailer(ABC):
     def send(self, to: str, subject: str) -> None: ...
 
 
-class Welcome:
+class Clock(ABC):
+    @abstractmethod
+    def today(self) -> date: ...
+```
+
+The business rules receive them in their constructors:
+
+```python title="shop/cancel_order.py"
+from datetime import timedelta
+
+from shop.ports import Carrier, Clock, Mailer, Order, Orders, Payments
+
+
+class AlreadyCancelled(Exception): ...
+
+
+class RefundPolicy:
+    """The whole price for 14 days, then half of it."""
+
     def __init__(self, clock: Clock):
         self.clock = clock
 
-    def subject(self) -> str:
-        return f"Welcome, class of {self.clock.now().year}"
+    def amount_for(self, order: Order) -> int:
+        is_recent = self.clock.today() - order.placed_on <= timedelta(days=14)
+        return order.paid if is_recent else order.paid // 2
 
 
-class SignUp:
-    def __init__(self, welcome: Welcome, mailer: Mailer):
-        self.welcome = welcome
+class CancelOrder:
+    def __init__(
+        self,
+        orders: Orders,
+        payments: Payments,
+        carrier: Carrier,
+        mailer: Mailer,
+        refund_policy: RefundPolicy,
+    ):
+        self.orders = orders
+        self.payments = payments
+        self.carrier = carrier
         self.mailer = mailer
+        self.refund_policy = refund_policy
 
-    def execute(self, name: str) -> None:
-        self.mailer.send(name, self.welcome.subject())
+    def execute(self, number: str) -> None:
+        order = self.orders.get(number)
+        if order.is_cancelled:
+            raise AlreadyCancelled(number)
+        self.payments.refund(order, self.refund_policy.amount_for(order))
+        self.carrier.stop_delivery(order)
+        self.mailer.send(order.customer, f"Order {number} is cancelled")
+        order.is_cancelled = True
+        self.orders.save(order)
 ```
 
-The file does not import `pytest_doubles`, and never will.
+These files do not import `pytest_doubles`, and never will.
 
-## 2. The fakes
+## 2. A first test, with one test double
 
-Write one class per boundary, in any file of your `tests` folder.
+An order can only be cancelled once. This rule only needs the orders, so write an in-memory version of them, in any file of your `tests` folder:
 
-```python title="tests/fakes.py"
-from datetime import datetime, timedelta
-
-from shop import Clock, Mailer
+```python title="tests/in_memory_orders.py"
+from shop.ports import Order, Orders
 
 
-class FakeClock(Clock):
+class InMemoryOrders(Orders):
     def __init__(self) -> None:
-        self.time = datetime(2024, 1, 1)
+        self.by_number: dict[str, Order] = {}
 
-    def now(self) -> datetime:
-        return self.time
+    def get(self, number: str) -> Order:
+        return self.by_number[number]
 
-    def advance(self, days: int) -> None:
-        self.time += timedelta(days=days)
-
-
-class FakeMailer(Mailer):
-    def __init__(self) -> None:
-        self.sent: list[tuple[str, str]] = []
-
-    def send(self, to: str, subject: str) -> None:
-        self.sent.append((to, subject))
+    def save(self, order: Order) -> None:
+        self.by_number[order.number] = order
 ```
 
-You have nothing to register: each fake inherits from the class it replaces, and the plugin looks for that.
+You have nothing to register: the plugin finds `InMemoryOrders` because it inherits from `Orders`. Ask for what the test needs, by type:
 
-## 3. The test
+```python title="tests/test_cancel_twice.py"
+from datetime import date
 
-```python title="tests/test_sign_up.py"
-from shop import SignUp
-from tests.fakes import FakeClock, FakeMailer
+import pytest
+
+from shop.cancel_order import AlreadyCancelled, CancelOrder
+from shop.ports import Order
+from tests.in_memory_orders import InMemoryOrders
 
 
-def test_welcomes_a_new_user(sign_up: SignUp, clock: FakeClock, mailer: FakeMailer):
-    clock.advance(days=366)
+def test_cancels_an_order_once(cancel_order: CancelOrder, orders: InMemoryOrders):
+    orders.save(Order("A-42", "ada", 90, date(2024, 1, 1), is_cancelled=True))
 
-    sign_up.execute("ada")
-
-    assert mailer.sent == [("ada", "Welcome, class of 2025")]
+    with pytest.raises(AlreadyCancelled):
+        cancel_order.execute("A-42")
 ```
 
 Tell pytest where the code and the tests are, then run it:
@@ -105,20 +156,89 @@ $ uv run pytest -q
 1 passed
 ```
 
-`SignUp` and `Welcome` are the real classes. `Welcome` received the `FakeClock` that the test moves forward. The names `sign_up`, `clock` and `mailer` are yours to choose: only the types count.
+`CancelOrder` takes five objects, and you wrote one. The plugin built the real `RefundPolicy`, and passed dummies for the payments, the carrier, the mail server and the clock. A dummy refuses to be used, so this test also proves that nobody was refunded twice.
 
-## 4. Remove a fake
+## 3. A test that needs more
 
-Delete `FakeMailer` and its import, remove `mailer` from the test, and run it again:
+Now check the refund itself:
+
+```python title="tests/test_cancel_order.py"
+from datetime import date
+
+from shop.cancel_order import CancelOrder
+from shop.ports import Order
+from tests.fakes import FakeClock, FakePayments
+from tests.in_memory_orders import InMemoryOrders
+
+
+def test_refunds_the_whole_price_for_14_days(
+    cancel_order: CancelOrder, orders: InMemoryOrders, payments: FakePayments, clock: FakeClock
+):
+    orders.save(Order("A-42", "ada", paid=90, placed_on=date(2024, 1, 1)))
+    clock.date = date(2024, 1, 15)
+
+    cancel_order.execute("A-42")
+
+    assert payments.refunds == {"A-42": 90}
+```
+
+It asks for a fake of the payments and of the clock:
+
+```python title="tests/fakes.py"
+from datetime import date
+
+from shop.ports import Carrier, Clock, Mailer, Order, Payments
+
+
+class FakePayments(Payments):
+    def __init__(self) -> None:
+        self.refunds: dict[str, int] = {}
+
+    def refund(self, order: Order, amount: int) -> None:
+        self.refunds[order.number] = amount
+
+
+class FakeClock(Clock):
+    def __init__(self) -> None:
+        self.date = date(2024, 1, 1)
+
+    def today(self) -> date:
+        return self.date
+
+
+class FakeCarrier(Carrier):
+    def __init__(self) -> None:
+        self.stopped: list[str] = []
+
+    def stop_delivery(self, order: Order) -> None:
+        self.stopped.append(order.number)
+
+
+class FakeMailer(Mailer):
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+
+    def send(self, to: str, subject: str) -> None:
+        self.sent.append((to, subject))
+```
+
+The test sets the date, and the `RefundPolicy` inside `CancelOrder` reads it: both have the same `FakeClock`. The names `cancel_order`, `orders` and `clock` are yours to choose, because the plugin only looks at the types.
+
+## 4. When a test double is missing
+
+Delete `FakeCarrier` and run the tests again. The first test still passes, and the second one tells you what to write:
 
 ```text
-Mailer.send was used, but Mailer has no test double.
-Write a class that inherits from Mailer in your tests, or give one with a fixture.
+Carrier.stop_delivery was used, but Carrier has no test double.
+Write a class that inherits from Carrier in your tests, or give one with a fixture.
 ------------ pytest-doubles wiring ------------
+InMemoryOrders: InMemoryOrders
+FakePayments: FakePayments
+Carrier: DummyCarrier
+FakeMailer: FakeMailer
 FakeClock: FakeClock
-Welcome: Welcome
-Mailer: DummyMailer
-SignUp: SignUp
+RefundPolicy: RefundPolicy
+CancelOrder: CancelOrder
 ```
 
 The last lines show what the plugin built for this test. Pytest prints them with each failure.

@@ -6,6 +6,7 @@ repo_url = "https://github.com/cmnemoi/pytest-doubles"
 repo_name = "cmnemoi/pytest-doubles"
 nav = [
   { "Home" = "index.md" },
+  { "Why pytest-doubles" = "why.md" },
   { "Get started" = "get-started.md" },
   { "Change a double" = "change-a-double.md" },
   { "Resolution" = "resolution.md" },

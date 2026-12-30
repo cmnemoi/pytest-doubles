@@ -7,7 +7,7 @@ from pygments.lexers import PythonLexer
 from pygments.styles import get_style_by_name
 
 ASSETS = Path(__file__).parent.parent / "docs" / "assets"
-TITLE = "tests/test_sign_up.py"
+TITLE = "tests/test_cancel_twice.py"
 
 FONT_SIZE = 15
 CHARACTER_WIDTH = 9
