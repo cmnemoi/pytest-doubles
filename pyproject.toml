@@ -34,6 +34,7 @@ Issues = "https://github.com/cmnemoi/pytest-doubles/issues"
 dev = [
     "conventional-pre-commit>=4.5.0",
     "coverage>=7.10",
+    "hypothesis>=6.179",
     "mypy>=1.19",
     "pygments>=2.21.1",
     "pytest-asyncio>=1.5",
