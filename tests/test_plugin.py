@@ -86,6 +86,16 @@ def test_should_refuse_any_use_of_a_missing_fake(run: Run, use: str, member: str
     result.stdout.fnmatch_lines([f"*Port.{member} was used, but Port has no test double*"])
 
 
+@pytest.mark.parametrize(
+    "source", [b"class FakePort(Port): 1size", b"# coding: latin-1\nPort = '\xe9'", b"Port = '\xff'"]
+)
+def test_should_ignore_the_files_that_python_cannot_read(run: Run, pytester: pytest.Pytester, source: bytes) -> None:
+    pytester.mkpydir("checks/broken").joinpath("port.py").write_bytes(source)
+    fakes = "class FakePort(Port):\n    size = 1\n    def call(self): ...\n    def __enter__(self): ..."
+
+    run("def test_it(service: Service): assert service.port.size == 1", fakes=fakes).assert_outcomes(passed=1)
+
+
 @pytest.mark.parametrize("quotes", ['"""', "'''"])
 def test_should_find_the_doubles_of_a_file_that_quotes_a_test(run: Run, quotes: str) -> None:
     fakes = f"{quotes}\ndef test_example(port): ...\n{quotes}\nclass FakePort(Port):\n    size = 1\n"

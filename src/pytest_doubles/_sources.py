@@ -88,7 +88,10 @@ def _name_of(base: ast.expr) -> str | None:
 
 @functools.cache
 def _parse(file: Path) -> ast.Module:
-    return ast.parse(file.read_bytes())
+    try:
+        return ast.parse(file.read_bytes())
+    except (SyntaxError, ValueError):  # Some test suites hold broken files on purpose.
+        return ast.Module([], [])
 
 
 def _import_file(file: Path) -> None:
