@@ -4,6 +4,7 @@
 [![codecov](https://codecov.io/gh/cmnemoi/pytest-doubles/graph/badge.svg)](https://codecov.io/gh/cmnemoi/pytest-doubles)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![mypy](https://img.shields.io/badge/mypy-strict-blue)](https://mypy-lang.org/)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/19057/badge)](https://www.bestpractices.dev/projects/19057)
 [![Plumber Score](https://score.getplumber.io/github.com/cmnemoi/pytest-doubles.svg?style=flat)](https://score.getplumber.io/github.com/cmnemoi/pytest-doubles)
 
 [![PyPI](https://img.shields.io/pypi/v/pytest-doubles)](https://pypi.org/project/pytest-doubles/)
