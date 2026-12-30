@@ -5,7 +5,7 @@ from itertools import permutations
 
 import pytest
 
-from tests.conftest import Run
+from tests.conftest import APP, Run
 
 FAKE = """
 class {name}({parent}):
@@ -153,6 +153,27 @@ def test_should_report_what_a_given_fixture_lacks(run: Run) -> None:
 
     result.assert_outcomes(errors=1)
     result.stdout.fnmatch_lines(["*fixture 'absent' not found*"])
+
+
+@pytest.mark.parametrize(
+    ("annotation", "shown"),
+    [
+        (": Color", ": Color"),
+        (": Options", ": Options"),
+        (": Port | Color", ": app.Port | app.Color"),
+        (": list[int]", ": list[int]"),
+        ("", ""),
+    ],
+)
+def test_should_not_guess_a_plain_value(run: Run, annotation: str, shown: str) -> None:
+    app = f"{APP}\nfrom enum import Enum\nfrom typing import TypedDict\nclass Color(Enum): RED = 1\n"
+    app += f"class Options(TypedDict): size: int\nclass Needy:\n    def __init__(self, value{annotation}): ..."
+    result = run("def test_it(needy: Needy): ...", app=app)
+
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(
+        [f"*MissingValue: Needy(value{shown.replace('[', '[[]')}) needs a value. Pass it with*"]
+    )
 
 
 def test_should_only_import_the_files_it_needs(run: Run) -> None:

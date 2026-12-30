@@ -117,6 +117,10 @@ def test_should_call_a_class_with_the_fake_asked_in_the_signature(wire: Wire, ma
     assert wire(SignUp).mailer is mailer
 
 
+def test_should_call_a_generic_class_with_its_dependencies(wire: Wire, users: InMemoryUsers) -> None:
+    assert wire(Archive[User]).items is users
+
+
 def test_should_see_through_annotated(wire: Wire, clock: FakeClock) -> None:
     def read(source: Annotated[Clock, "main"]) -> Clock:
         return source

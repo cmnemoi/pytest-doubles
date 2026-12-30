@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pytest_doubles._annotations import written
 from pytest_doubles._protocols import is_port, is_protocol, satisfies
 
 
@@ -20,7 +21,7 @@ class Dependency:
     def __str__(self) -> str:
         if not self.arguments:
             return self.cls.__name__
-        arguments = ", ".join(getattr(argument, "__name__", str(argument)) for argument in self.arguments)
+        arguments = ", ".join(map(written, self.arguments))
         return f"{self.cls.__name__}[{arguments}]"
 
     @classmethod

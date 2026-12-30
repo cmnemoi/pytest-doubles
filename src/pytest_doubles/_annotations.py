@@ -13,6 +13,7 @@ from typing import Any
 
 def parameters_of(factory: Callable[..., Any]) -> dict[str, inspect.Parameter]:
     """The named parameters of a class or function, with their annotations resolved."""
+    factory = typing.get_origin(factory) or factory
     hints = hints_of(_annotated_function_of(factory))
     return {
         name: parameter.replace(annotation=hints.get(name, parameter.annotation))
@@ -31,6 +32,11 @@ def hints_of(function: Callable[..., Any]) -> dict[str, Any]:
 def annotated_names_of(cls: type) -> set[str]:
     """The attributes a class only annotates, such as `dimension: int`."""
     return {name for base in cls.__mro__ for name in _raw_annotations(base)}
+
+
+def written(annotation: Any) -> str:
+    """An annotation as the user would write it."""
+    return annotation.__name__ if isinstance(annotation, type | typing.TypeVar) else str(annotation)
 
 
 def signature_of(factory: Callable[..., Any]) -> inspect.Signature:

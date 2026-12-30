@@ -4,7 +4,7 @@ from collections.abc import Callable
 from inspect import Parameter
 from typing import Any, NoReturn, Protocol, TypeVar
 
-from pytest_doubles._annotations import parameters_of
+from pytest_doubles._annotations import parameters_of, written
 from pytest_doubles._dependency import Dependency
 from pytest_doubles._errors import AmbiguousFake, DoublesError, MissingFake, MissingValue
 from pytest_doubles._fakes import Fakes
@@ -127,7 +127,7 @@ def _how_to_write_fake_of(wanted: Dependency) -> str:
 
 
 def _missing_value_message(factory: Callable[..., Any], name: str, annotation: Any) -> str:
-    kind = "" if annotation is Parameter.empty else f": {getattr(annotation, '__name__', annotation)}"
+    kind = "" if annotation is Parameter.empty else f": {written(annotation)}"
     return (
         f"{factory.__name__}({name}{kind}) needs a value. "
         f"Pass it with `wire({factory.__name__}, {name}=...)`, or give the whole object with a fixture."
