@@ -38,8 +38,9 @@ mise run format
 mise run check
 ```
 
-`mise run install` also sets up git hooks: they format the code when you commit,
-and run these checks when you push.
+`mise run install` also sets up git hooks. When you commit, they format the code
+and check the spelling, the configuration files and the workflows. When you push,
+they run these checks.
 
 ## Change the documentation
 

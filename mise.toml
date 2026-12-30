@@ -22,16 +22,12 @@ run = [
 ]
 
 [tasks.lint]
-description = "Check the code style"
-run = "uv run ruff check ."
+description = "Run the checks of .pre-commit-config.yaml on every file"
+run = "prek run --all-files --show-diff-on-failure"
 
 [tasks.format]
 description = "Format the code, and fix what ruff can fix"
 run = ["uv run ruff check --fix .", "uv run ruff format ."]
-
-[tasks."format:check"]
-description = "Check the format without changing files"
-run = "uv run ruff format --check ."
 
 [tasks.typecheck]
 description = "Check the types"
@@ -51,4 +47,4 @@ run = "uv run python tools/draw_example.py"
 
 [tasks.check]
 description = "Run every check of the CI"
-depends = ["lint", "format:check", "typecheck", "test:coverage", "docs:build"]
+depends = ["lint", "typecheck", "test:coverage", "docs:build"]

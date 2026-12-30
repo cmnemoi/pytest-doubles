@@ -6,7 +6,6 @@ from types import ModuleType
 from typing import Annotated
 
 import pytest
-from pytest import MonkeyPatch
 from shop.adapters import SystemClock
 from shop.lazy import Reminder
 from shop.ports import Clock, Mailer
@@ -100,7 +99,7 @@ class TestGivenByTheTest:
     def test_should_give_the_parameter_to_the_code(self, worker: Worker, clock: FakeClock | SystemClock) -> None:
         assert isinstance(worker.clocks[0], FakeClock | SystemClock)
 
-    @pytest.mark.parametrize("ticking", [FakeClock(), FakeClock()])
+    @pytest.mark.parametrize("ticking", [FakeClock()])
     def test_should_give_a_typed_parameter_to_the_code(self, worker: Worker, ticking: FakeClock) -> None:
         assert worker.clocks[0] is ticking
 
@@ -118,7 +117,7 @@ class TestWire:
     def test_should_replace_a_bare_type_variable(self, holder: Holder[Clock], clock: FakeClock) -> None:
         assert holder.held is clock
 
-    def test_should_report_an_unknown_type_of_generated_code(self, wire: Wire, monkeypatch: MonkeyPatch) -> None:
+    def test_should_report_an_unknown_type_of_generated_code(self, wire: Wire, monkeypatch: pytest.MonkeyPatch) -> None:
         generated = ModuleType("generated")
         monkeypatch.setitem(sys.modules, "generated", generated)
         exec("def build(port: 'Unknown'): ...", vars(generated))

@@ -1,14 +1,53 @@
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 default_stages: [pre-commit]
-fail_fast: true
+# semantic-release writes this file.
+exclude: ^CHANGELOG\.md$
 repos:
+  - repo: builtin
+    hooks:
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-illegal-windows-names
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: check-toml
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: trailing-whitespace
+        # An empty line of a diff is a space.
+        exclude: \.diff$
   - repo: local
     hooks:
+      - id: lock
+        name: Check that uv.lock is up to date
+        entry: uv lock --check
+        language: system
+        files: ^(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
       - id: format
         name: Format the code
         entry: mise run format
         language: system
         types: [python]
+        pass_filenames: false
+      - id: spelling
+        name: Check the spelling
+        entry: uv run --group lint typos --force-exclude
+        language: system
+        types: [text]
+      - id: workflows
+        name: Check the syntax of the workflows
+        entry: uv run --group lint actionlint
+        language: system
+        files: ^\.github/workflows/
+      - id: workflow-security
+        name: Check the security of the workflows
+        entry: uv run --group lint zizmor --offline --quiet .github
+        language: system
+        files: ^\.github/
         pass_filenames: false
       - id: commit-message
         name: Check the commit message on main
@@ -22,6 +61,7 @@ repos:
         stages: [pre-push]
         always_run: true
         pass_filenames: false
+        fail_fast: true
       - id: check
         name: Run the checks of the CI
         entry: mise run check
