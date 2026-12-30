@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.1 (2026-12-30)
+
+### Bug Fixes
+
+- Let a dummy keep the classes written inside a port
+  ([`0ab3d9e`](https://github.com/cmnemoi/pytest-doubles/commit/0ab3d9e0e5cd0252ed6f8e021e44e0e28fdbed1a))
+
+
 ## v0.2.0 (2026-12-30)
 
 ### Bug Fixes
