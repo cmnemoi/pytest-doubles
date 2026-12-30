@@ -20,7 +20,8 @@ Python packages. `mise tasks` lists the other commands.
 
 ## Make a change
 
-Start with a test that fails, then write the code that makes it pass.
+Start with a test that fails, then write the code that makes it pass. Write tests
+as functions named `test_should_...`, without classes.
 
 | File | What it tests |
 |---|---|

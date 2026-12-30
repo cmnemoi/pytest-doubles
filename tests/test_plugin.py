@@ -103,6 +103,16 @@ def test_should_serve_the_fixtures_of_a_conftest(run: Run) -> None:
     run("def test_it(answer): assert answer == 'A'", conftest=conftest, fakes=fake("A")).assert_outcomes(passed=1)
 
 
+def test_should_serve_test_classes_and_their_fixtures(run: Run) -> None:
+    test = """
+class TestService:
+    @pytest.fixture(autouse=True)
+    def prepare(self, port: Port): self.port = port
+    def test_it(self, service: Service): assert service.port is self.port
+"""
+    run(test, fakes=fake("A")).assert_outcomes(passed=1)
+
+
 def test_should_ask_for_the_type_of_an_argument_without_annotation(run: Run) -> None:
     result = run(
         "def test_it(port): ...",
