@@ -1,7 +1,7 @@
 [tools]
 python = "3.14"
-uv = "latest"
-prek = "latest"
+uv = "0.14.0"
+prek = "0.6.2"
 
 [tasks.install]
 description = "Install the dependencies and the git hooks"
