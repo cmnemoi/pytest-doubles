@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.6 (2026-12-30)
+
+### Bug Fixes
+
+- Never run the code of the class that a dummy stands for
+  ([`3e85ab4`](https://github.com/cmnemoi/pytest-doubles/commit/3e85ab423205aed7ef1c4bc0ec62023cbc474f12))
+
+
 ## v0.2.5 (2026-12-30)
 
 ### Performance Improvements
