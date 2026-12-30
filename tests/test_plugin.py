@@ -140,10 +140,46 @@ def test_should_refuse_a_port_that_cannot_have_heirs(run: Run, use: str, message
     result.stdout.fnmatch_lines([f"*{message} was used, but Sealed has no test double*"])
 
 
-def test_should_ask_to_choose_between_unrelated_fakes(run: Run) -> None:
-    result = run("def test_it(service: Service): ...", fakes=fake("A") + fake("B"))
+def test_should_ask_to_choose_between_unrelated_fakes_only_when_the_code_needs_one(run: Run) -> None:
+    test = "def test_unused(service: Service): assert isinstance(service.port, Port)\n"
+    test += "def test_used(service: Service): assert service.run() == 'hidden'"
 
-    result.stdout.fnmatch_lines(["*Port has several test doubles (A, B). Ask for one of them in the test signature.*"])
+    result = run(test, fakes=fake("A") + fake("B"))
+
+    result.assert_outcomes(passed=1, failed=1)
+    message = (
+        "Port.call was used, but Port has several test doubles (A, B). Ask for one of them in the test signature, "
+    )
+    result.stdout.fnmatch_lines([f"{message}or let the others inherit from the one to use by default."])
+
+
+def test_should_name_the_right_port_when_several_ones_have_several_fakes(run: Run) -> None:
+    app = f"{APP}\nclass Door(ABC):\n    @abstractmethod\n    def open(self): ...\n"
+    app += "class House:\n    def __init__(self, port: Port, door: Door): self.port, self.door = port, door"
+    doors = "\n".join(f"class {name}(Door):\n    def open(self): ..." for name in ("Red", "Blue"))
+
+    result = run("def test_it(house: House): house.door.open()", app=app, fakes=f"{fake('A')}{fake('B')}\n{doors}")
+
+    result.stdout.fnmatch_lines(["*Door.open was used, but Door has several test doubles (Blue, Red)*"])
+
+
+def test_should_ask_to_choose_at_once_when_the_test_asks_for_the_port(run: Run) -> None:
+    result = run("def test_it(port: Port): ...", fakes=fake("A") + fake("B"))
+
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(["*Port has several test doubles (A, B). Ask for one of them in the test signature,*"])
+
+
+def test_should_not_keep_a_real_default_when_several_fakes_could_replace_it(run: Run) -> None:
+    app = "class Rates:\n    def load(self): return 'real'\n"
+    app += "class Shop:\n    def __init__(self, rates: Rates = Rates()): self.rates = rates"
+    fakes = "class A(Rates): ...\nclass B(Rates): ..."
+    test = "def test_unused(shop: Shop): ...\ndef test_used(shop: Shop): shop.rates.load()"
+
+    result = run(test, app=app, fakes=fakes)
+
+    result.assert_outcomes(passed=1, failed=1)
+    result.stdout.fnmatch_lines(["*Rates.load was used, but Rates has several test doubles (A, B)*"])
 
 
 def test_should_prefer_the_common_ancestor_of_variants(run: Run) -> None:

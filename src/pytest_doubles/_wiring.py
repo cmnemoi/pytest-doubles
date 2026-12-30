@@ -58,16 +58,27 @@ class Wiring:
 
         The test asks for it by name: it is an error if it cannot be built.
         """
-        return self._find(wanted, self._build_code)
+        return self._find(wanted, self._make)
 
-    def _find(self, wanted: Dependency, build: Callable[[Dependency], Any]) -> Any:
+    def _find(self, wanted: Dependency, make: Callable[[Dependency], Any]) -> Any:
         given = self._given(wanted)
         if len({id(instance) for instance in given}) > 1:
             names = ", ".join(type(instance).__name__ for instance in given)
             raise AmbiguousDouble(f"The test provides several {wanted} ({names}). Keep one of them.")
-        if given:
-            return given[0]
-        code = self._code_for(wanted)
+        return given[0] if given else make(wanted)
+
+    def _make(self, wanted: Dependency) -> Any:
+        return self._instance_of(self._code_for(wanted), wanted, self._build_code)
+
+    def _make_dependency(self, wanted: Dependency) -> Any:
+        """The test may never use it: having to choose between several doubles is a problem only if it does."""
+        try:
+            code = self._code_for(wanted)
+        except AmbiguousDouble as choice:
+            return self.instances.setdefault(wanted, self._dummy_of(wanted, choice))
+        return self._instance_of(code, wanted, self._build_or_make_dummy)
+
+    def _instance_of(self, code: Dependency | None, wanted: Dependency, build: Callable[[Dependency], Any]) -> Any:
         chosen = code or wanted
         if chosen not in self.instances:
             self.instances[chosen] = build(code) if code else self._dummy_of(wanted, _no_double_for(wanted))
@@ -141,7 +152,7 @@ class Wiring:
             annotation = _annotation_in(wanted, parameter)
             dependency = Dependency.of(annotation)
             if dependency and self._must_replace_default(dependency, parameter):
-                arguments[name] = self._find(dependency, self._build_or_make_dummy)
+                arguments[name] = self._find(dependency, self._make_dependency)
             elif parameter.default is Parameter.empty:
                 raise MissingValue(_missing_value_message(factory, name, annotation))
             elif callable(parameter.default):
@@ -153,7 +164,13 @@ class Wiring:
         """A default value is often the real implementation: only the project's own concrete classes keep it."""
         if parameter.default is Parameter.empty or not dependency.is_real_code:
             return True
-        return bool(self._given(dependency)) or self._doubles.find(dependency) is not None
+        return bool(self._given(dependency)) or self._has_double(dependency)
+
+    def _has_double(self, dependency: Dependency) -> bool:
+        try:
+            return self._doubles.find(dependency) is not None
+        except AmbiguousDouble:
+            return True
 
     def _dummy_of(self, wanted: Dependency, reason: DoublesError) -> Any:
         def refuse(member: str) -> NoReturn:

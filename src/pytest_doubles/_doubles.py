@@ -71,7 +71,8 @@ class Doubles:
         if len(closest) > 1:
             names = ", ".join(sorted(str(double) for double in closest))
             raise AmbiguousDouble(
-                f"{wanted} has several test doubles ({names}). Ask for one of them in the test signature."
+                f"{wanted} has several test doubles ({names}). Ask for one of them in the test signature, "
+                "or let the others inherit from the one to use by default."
             )
         return closest[0] if closest else None
 

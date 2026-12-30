@@ -35,7 +35,16 @@ A dummy never invents an answer. If the code calls it, the test fails and names 
 
 ## Several doubles for one type
 
-The plugin takes the doubles written in the test file before the others. If several remain and one of them is the parent of all the others, it takes the parent. Otherwise it raises [`AmbiguousDouble`](api.md#pytest_doubles.AmbiguousDouble), and you name the one you want in the test signature.
+The plugin takes the doubles written in the test file before the others. If several remain and one of them is the parent of all the others, it takes the parent. This is how you choose the default: let the variants inherit from it.
+
+```python
+class FakeClock(Clock): ...  # used by default
+
+
+class BrokenClock(FakeClock): ...  # used by the tests that ask for it
+```
+
+Otherwise the plugin does not choose. A test that never uses the dependency still passes. If the code uses it, the test fails with [`AmbiguousDouble`](api.md#pytest_doubles.AmbiguousDouble), and you name the one you want in the test signature.
 
 ## Where test doubles live
 
