@@ -2,6 +2,30 @@
 
 <!-- version list -->
 
+## v0.2.0 (2026-12-30)
+
+### Bug Fixes
+
+- Give the object of the test signature instead of a default value
+  ([`d3180a8`](https://github.com/cmnemoi/pytest-doubles/commit/d3180a8cd3c30a0fc52b38795803e9a8d37017b6))
+
+### Features
+
+- Accept an object that lacks a value as long as the test does not use it
+  ([`c198ecd`](https://github.com/cmnemoi/pytest-doubles/commit/c198ecdf7a68c6c54b711ef267c82475ee09ce0e))
+
+- Replace a dependency with a mock when the test asks for one
+  ([`957af89`](https://github.com/cmnemoi/pytest-doubles/commit/957af89eab545faafaec4a1fa085601a3bb4e800))
+
+- Speak of test doubles rather than fakes
+  ([`41faa0d`](https://github.com/cmnemoi/pytest-doubles/commit/41faa0dc52884801bc2e4db851cc0b0189a873ab))
+
+### Breaking Changes
+
+- MissingFake is now MissingDouble, AmbiguousFake is now AmbiguousDouble, and the option
+  doubles_fakes is now doubles_paths.
+
+
 ## v0.1.1 (2026-12-30)
 
 ### Bug Fixes
