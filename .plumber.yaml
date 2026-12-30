@@ -1,0 +1,14 @@
+# What this project changes in the defaults of Plumber, which checks the workflows.
+extends: plumber:default
+version: "2.0"
+
+github:
+  controls:
+    githubActionMustComeFromAuthorizedSources:
+      trustedGithubActions:
+        - jdx/mise-action
+        - appleboy/scp-action
+        - appleboy/ssh-action
+    tagMustBeProtected:
+      # The release job creates the tags, and it cannot bypass this rule.
+      requireCreationRestricted: false
