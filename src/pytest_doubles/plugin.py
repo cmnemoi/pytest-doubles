@@ -217,8 +217,8 @@ def _fake_folders(config: pytest.Config) -> tuple[Path, ...]:
 def pytest_runtest_call(item: pytest.Item) -> Iterator[None]:
     """An `except Exception` in the code under test must not hide a missing fake."""
     yield
-    if _TEST_WIRING in item.stash and (missing := item.stash[_TEST_WIRING].wiring.missing_fakes):
-        pytest.fail("\n".join(dict.fromkeys(missing)), pytrace=False)
+    if _TEST_WIRING in item.stash and (refused := item.stash[_TEST_WIRING].wiring.refused_uses):
+        pytest.fail("\n".join(dict.fromkeys(refused)), pytrace=False)
 
 
 @pytest.hookimpl(wrapper=True)

@@ -50,14 +50,14 @@ def satisfies(candidate: type, protocol: type, specialize: Specialize) -> bool:
 def _has_member(candidate: type, protocol: type, name: str, specialize: Specialize) -> bool:
     expected, offered = (inspect.getattr_static(cls, name, None) for cls in (protocol, candidate))
     if not inspect.isfunction(expected):
-        return offered is not None or name in annotated_names_of(candidate) or name in _set_by_constructor(candidate)
+        return offered is not None or name in annotated_names_of(candidate) or name in set_by_constructor(candidate)
     if not inspect.isfunction(offered):
         return callable(getattr(candidate, name, None)) and offered is not None
     is_same_kind = inspect.iscoroutinefunction(expected) == inspect.iscoroutinefunction(offered)
     return is_same_kind and _accepts_same_calls(offered, expected) and _has_fitting_types(offered, expected, specialize)
 
 
-def _set_by_constructor(cls: type) -> tuple[str, ...]:
+def set_by_constructor(cls: type) -> tuple[str, ...]:
     code = getattr(inspect.getattr_static(cls, "__init__", None), "__code__", None)
     return code.co_names if code else ()
 

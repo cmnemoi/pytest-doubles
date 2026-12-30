@@ -46,7 +46,7 @@ class Wiring:
     """The object graph of one test: one instance per class."""
 
     def __init__(self, fakes: Fakes, given: Callable[[Dependency], list[Any]]):
-        self.missing_fakes: list[str] = []
+        self.refused_uses: list[str] = []
         self.kept_defaults: list[str] = []
         self.instances: dict[Dependency, Any] = {}
         self._fakes = fakes
@@ -54,7 +54,13 @@ class Wiring:
         self._being_built: list[Any] = []
 
     def get(self, wanted: Dependency) -> Any:
-        """What the test provides, else a fake, else the real class of the project, else a refusal."""
+        """What the test provides, else a fake, else the real class of the project, else a refusal.
+
+        The test asks for it by name: it is an error if it cannot be built.
+        """
+        return self._find(wanted, self._build_code)
+
+    def _find(self, wanted: Dependency, build: Callable[[Dependency], Any]) -> Any:
         given = self._given(wanted)
         if len({id(instance) for instance in given}) > 1:
             names = ", ".join(type(instance).__name__ for instance in given)
@@ -64,8 +70,18 @@ class Wiring:
         code = self._code_for(wanted)
         chosen = code or wanted
         if chosen not in self.instances:
-            self.instances[chosen] = self._build(code, code.cls, {}) if code else self._refusal_of(wanted)
+            self.instances[chosen] = build(code) if code else self._refusal_of(wanted, _no_fake_for(wanted))
         return self.instances[chosen]
+
+    def _build_code(self, code: Dependency) -> Any:
+        return self._build(code, code.cls, {})
+
+    def _build_or_refuse(self, code: Dependency) -> Any:
+        """The test may never use an object that needs a missing value."""
+        try:
+            return self._build_code(code)
+        except MissingValue as missing:
+            return self._refusal_of(code, missing)
 
     def build(self, factory: Callable[..., Built], /, **values: Any) -> Built:
         built: Built = self._build(Dependency.of(factory), factory, values)
@@ -125,7 +141,7 @@ class Wiring:
             annotation = _annotation_in(wanted, parameter)
             dependency = Dependency.of(annotation)
             if dependency and self._must_replace_default(dependency, parameter):
-                arguments[name] = self.get(dependency)
+                arguments[name] = self._find(dependency, self._build_or_refuse)
             elif parameter.default is Parameter.empty:
                 raise MissingValue(_missing_value_message(factory, name, annotation))
             elif callable(parameter.default):
@@ -139,20 +155,23 @@ class Wiring:
             return True
         return bool(self._given(dependency)) or self._fakes.find(dependency) is not None
 
-    def _refusal_of(self, wanted: Dependency) -> Any:
+    def _refusal_of(self, wanted: Dependency, reason: DoublesError) -> Any:
         def refuse(member: str) -> NoReturn:
-            message = (
-                f"{wanted.cls.__name__}.{member} was used, but {wanted} has no fake. "
-                f"{_how_to_write_fake_of(wanted)} in your tests, or give one with a fixture."
-            )
-            self.missing_fakes.append(message)
-            raise MissingFake(message)
+            message = f"{wanted.cls.__name__}.{member} was used, but {reason}"
+            self.refused_uses.append(message)
+            raise type(reason)(message)
 
         return refusal_of(wanted.cls, refuse)
 
 
 def _annotation_in(owner: Dependency | None, parameter: Parameter) -> Any:
     return owner.specialize(parameter.annotation) if owner else parameter.annotation
+
+
+def _no_fake_for(wanted: Dependency) -> MissingFake:
+    return MissingFake(
+        f"{wanted} has no fake. {_how_to_write_fake_of(wanted)} in your tests, or give one with a fixture."
+    )
 
 
 def _how_to_write_fake_of(wanted: Dependency) -> str:

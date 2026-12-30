@@ -6,9 +6,17 @@ from collections.abc import Callable
 from typing import Any, NoReturn
 
 from pytest_doubles._annotations import annotated_names_of
-from pytest_doubles._protocols import USED_BY_SYNTAX
+from pytest_doubles._protocols import USED_BY_SYNTAX, set_by_constructor
 
 Refuse = Callable[[str], NoReturn]
+
+_USABLE = {
+    "__init__": lambda self: None,
+    # Those of a dataclass read its fields.
+    "__repr__": object.__repr__,
+    "__eq__": object.__eq__,
+    "__hash__": object.__hash__,
+}
 
 
 def refusal_of(cls: type, refuse: Refuse) -> Any:
@@ -19,7 +27,8 @@ def refusal_of(cls: type, refuse: Refuse) -> Any:
 
 
 def _members(cls: type, refuse: Refuse) -> dict[str, Any]:
-    members: dict[str, Any] = {name: _refusing_property(name, refuse) for name in annotated_names_of(cls)}
+    attributes = annotated_names_of(cls) | {name for name in set_by_constructor(cls) if not name.startswith("_")}
+    members: dict[str, Any] = {name: _refusing_property(name, refuse) for name in attributes}
     for name in dir(cls):
         if name.startswith("_") and name not in USED_BY_SYNTAX | getattr(cls, "__abstractmethods__", frozenset()):
             continue
@@ -29,7 +38,7 @@ def _members(cls: type, refuse: Refuse) -> dict[str, Any]:
         name for name, value in inspect.getmembers_static(cls) if not callable(value) and not hasattr(value, "__get__")
     }
     kept = {name: member for name, member in members.items() if name not in constants}
-    return {**kept, "__init__": lambda self: None, "__module__": __name__}
+    return {**kept, **_USABLE, "__module__": __name__}
 
 
 def _refusing_method(name: str, refuse: Refuse) -> Callable[..., NoReturn]:

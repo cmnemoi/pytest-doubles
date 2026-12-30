@@ -242,6 +242,45 @@ def test_should_not_guess_a_plain_value(run: Run, annotation: str, shown: str) -
     )
 
 
+SMTP = f"""{APP}
+class Smtp:
+    timeout: int
+    def __init__(self, host: str): self.host = host
+    def send(self): ...
+class Shop:
+    def __init__(self, smtp: Smtp): self.smtp = smtp
+"""
+
+
+def test_should_not_need_the_value_of_an_object_that_is_never_used(run: Run) -> None:
+    run("def test_it(shop: Shop): assert isinstance(shop.smtp, Smtp)", app=SMTP).assert_outcomes(passed=1)
+
+
+def test_should_be_able_to_compare_and_print_an_object_that_lacks_a_value(run: Run) -> None:
+    app = f"{APP}\nfrom dataclasses import dataclass\n@dataclass\nclass Smtp:\n    host: str\n"
+    app += "@dataclass\nclass Shop:\n    smtp: Smtp"
+    test = "def test_it(shop: Shop): assert shop == shop and 'Smtp' in repr(shop) and {shop.smtp} == {shop.smtp}"
+    run(test, app=app).assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize("arguments", ["shop: Shop, smtp: Smtp", "smtp: Smtp, shop: Shop"])
+def test_should_need_the_value_of_an_object_that_the_test_asks_for(run: Run, arguments: str) -> None:
+    result = run(f"def test_it({arguments}): ...", app=SMTP)
+
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(["*MissingValue: Smtp(host: str) needs a value.*"])
+
+
+@pytest.mark.parametrize("member", ["send()", "host", "timeout"])
+def test_should_ask_for_the_value_once_the_object_is_used(run: Run, member: str) -> None:
+    result = run(f"def test_it(shop: Shop): shop.smtp.{member}", app=SMTP)
+
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(
+        [f"*Smtp.{member.removesuffix('()')} was used, but Smtp(host: str) needs a value. Pass it with*"]
+    )
+
+
 def test_should_only_import_the_files_it_needs(run: Run) -> None:
     run("def test_it(port: Port): port.call()", fakes=fake("A"), unrelated="raise SystemExit").assert_outcomes(passed=1)
 
