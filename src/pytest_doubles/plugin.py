@@ -2,7 +2,7 @@
 
 import inspect
 import types
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -11,8 +11,9 @@ import pytest
 
 from pytest_doubles._annotations import hints_of
 from pytest_doubles._dependency import Dependency
-from pytest_doubles._errors import DoublesError
+from pytest_doubles._errors import AmbiguousFake, DoublesError
 from pytest_doubles._fakes import Fakes
+from pytest_doubles._mocks import A_MOCK, is_mock, mock_of
 from pytest_doubles._wiring import Wire, Wiring
 
 _FIXTURE = type(pytest.fixture(lambda: None))
@@ -21,7 +22,8 @@ _FIXTURE = type(pytest.fixture(lambda: None))
 @dataclass
 class _TestWiring:
     wiring: Wiring
-    asked: dict[str, Dependency]
+    asked: dict[str, Dependency] = field(default_factory=dict)
+    mocks: set[str] = field(default_factory=set)
     being_provided: set[str] = field(default_factory=set)
 
 
@@ -31,15 +33,13 @@ class _FixtureArguments:
 
     by_name: dict[str, dict[Path, Dependency]] = field(default_factory=dict)
 
-    def visible_from(self, test_file: Path, name: str) -> Dependency:
+    def visible_from(self, test_file: Path, name: str) -> Dependency | None:
         visible = [
             wanted
             for file, wanted in self.by_name.get(name, {}).items()
             if file == test_file or test_file.is_relative_to(file.parent)
         ]
-        if not visible:
-            raise DoublesError(f"Nothing gives the type of `{name}`. Annotate it in the test signature.")
-        return visible[-1]
+        return visible[-1] if visible else None
 
 
 _TEST_WIRING = pytest.StashKey[_TestWiring]()
@@ -112,15 +112,25 @@ def _asked_by(function: Callable[..., Any]) -> dict[str, Dependency]:
         hints = hints_of(function)
     except NameError:
         return {}
-    dependencies = {name: Dependency.of(hint) for name, hint in hints.items() if name != "return"}
-    return {name: wanted for name, wanted in dependencies.items() if wanted and wanted.is_first_party}
+    dependencies = {name: _type_asked_by(hint) for name, hint in hints.items() if name != "return"}
+    return {name: wanted for name, wanted in dependencies.items() if wanted}
+
+
+def _type_asked_by(hint: Any) -> Dependency | None:
+    if is_mock(hint):
+        return A_MOCK
+    wanted = Dependency.of(hint)
+    return wanted if wanted and wanted.is_first_party else None
 
 
 def _provider_of(argument: str) -> Callable[[pytest.FixtureRequest], Any]:
     def provide(request: pytest.FixtureRequest) -> Any:
         test = _wiring_of(request)
-        arguments = request.config.stash[_ARGUMENTS]
-        wanted = test.asked.get(argument) or arguments.visible_from(request.node.path.resolve(), argument)
+        wanted = test.asked.get(argument) or _type_in_fixtures(request, argument)
+        if wanted in (None, A_MOCK):
+            raise DoublesError(_unknown_type_message(argument, is_mock=argument in test.mocks))
+        if argument in test.mocks:
+            return mock_of(wanted)
         test.being_provided.add(argument)
         try:
             return test.wiring.get(wanted)
@@ -133,19 +143,60 @@ def _provider_of(argument: str) -> Callable[[pytest.FixtureRequest], Any]:
 @pytest.fixture
 def wire(request: pytest.FixtureRequest) -> Wire:
     """Build a class or call a function with its dependencies: `wire(create_app, debug=True)`."""
-    return _wiring_of(request).wiring.build
+    test = _wiring_of(request)
+
+    def build(factory: Callable[..., Any], /, **values: Any) -> Any:
+        _find_types_of_mocks(test, [factory])
+        return test.wiring.build(factory, **values)
+
+    return build
 
 
 def _wiring_of(request: pytest.FixtureRequest) -> _TestWiring:
     stash = request.node.stash
     if _TEST_WIRING not in stash:
         fakes = Fakes(_fake_folders(request.config), request.node.path.resolve())
-        test = _TestWiring(
-            Wiring(fakes, lambda wanted: _given(request, test, wanted)), _asked_by(request.node.function)
-        )
+        test = _TestWiring(Wiring(fakes, lambda wanted: _given(request, test, wanted)))
         stash[_TEST_WIRING] = test
+        _read_signatures(request, test)
     test_wiring: _TestWiring = stash[_TEST_WIRING]
     return test_wiring
+
+
+def _read_signatures(request: pytest.FixtureRequest, test: _TestWiring) -> None:
+    # Without the arguments that pytest leaves alone, such as those of `mock.patch`.
+    asked = {name: wanted for name, wanted in _asked_by(request.node.function).items() if name in request.fixturenames}
+    in_fixtures = {name: wanted for name in request.fixturenames if (wanted := _type_in_fixtures(request, name))}
+    everything = {**in_fixtures, **asked}
+    test.mocks = {name for name, wanted in everything.items() if wanted == A_MOCK}
+    test.asked = {name: wanted for name, wanted in asked.items() if name not in test.mocks}
+    test.asked |= {name: in_fixtures[name] for name in test.mocks if in_fixtures.get(name, A_MOCK) != A_MOCK}
+    _find_types_of_mocks(test, [wanted for name, wanted in everything.items() if name not in test.mocks])
+
+
+def _find_types_of_mocks(test: _TestWiring, factories: Iterable[Callable[..., Any] | Dependency]) -> None:
+    """A mock takes the type of the parameter that has its name."""
+    for name in test.mocks - test.asked.keys():
+        types = test.wiring.types_named(name, factories)
+        if len(types) > 1:
+            names = " or ".join(sorted(map(str, types)))
+            raise AmbiguousFake(
+                f"`{name}: Mock` could replace {names}. Call the class with `wire` and pass it your own mock."
+            )
+        test.asked.update((name, wanted) for wanted in types)
+
+
+def _type_in_fixtures(request: pytest.FixtureRequest, argument: str) -> Dependency | None:
+    return request.config.stash[_ARGUMENTS].visible_from(request.node.path.resolve(), argument)
+
+
+def _unknown_type_message(argument: str, is_mock: bool) -> str:
+    if is_mock:
+        return (
+            f"Nothing that the test asks for has a parameter named `{argument}` with a class as its type, "
+            "so this mock would replace nothing. Use the name of a constructor parameter."
+        )
+    return f"Nothing gives the type of `{argument}`. Annotate it in the test signature."
 
 
 def _given(request: pytest.FixtureRequest, test: _TestWiring, wanted: Dependency) -> list[Any]:

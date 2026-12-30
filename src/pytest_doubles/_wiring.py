@@ -1,6 +1,6 @@
 """Builds the objects of one test. Knows nothing about pytest."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from inspect import Parameter
 from typing import Any, NoReturn, Protocol, TypeVar
 
@@ -61,16 +61,48 @@ class Wiring:
             raise AmbiguousFake(f"The test provides several {wanted} ({names}). Keep one of them.")
         if given:
             return given[0]
-        fake = self._fakes.find(wanted)
-        chosen = fake or wanted
+        code = self._code_for(wanted)
+        chosen = code or wanted
         if chosen not in self.instances:
-            is_runnable = fake is not None or wanted.is_real_code
-            self.instances[chosen] = self._build(chosen, chosen.cls, {}) if is_runnable else self._refusal_of(wanted)
+            self.instances[chosen] = self._build(code, code.cls, {}) if code else self._refusal_of(wanted)
         return self.instances[chosen]
 
     def build(self, factory: Callable[..., Built], /, **values: Any) -> Built:
         built: Built = self._build(Dependency.of(factory), factory, values)
         return built
+
+    def types_named(self, name: str, factories: Iterable[Callable[..., Any] | Dependency]) -> set[Dependency]:
+        """The types of the parameters with this name, in all the constructors that these factories need."""
+        types: set[Dependency] = set()
+        seen: set[Dependency] = set()
+        waiting = [*factories]
+        while waiting:
+            for parameter, dependency in self._dependencies_of(waiting.pop()):
+                if parameter == name:
+                    types.add(dependency)
+                elif dependency not in seen:
+                    seen.add(dependency)
+                    waiting.append(dependency)
+        return types
+
+    def _dependencies_of(self, factory: Callable[..., Any] | Dependency) -> Iterator[tuple[str, Dependency]]:
+        if isinstance(factory, Dependency):
+            try:
+                wanted = self._code_for(factory)
+            except AmbiguousFake:
+                return
+            if wanted is None:
+                return
+            factory = wanted.cls
+        else:
+            wanted = Dependency.of(factory)
+        for name, parameter in parameters_of(factory).items():
+            if dependency := Dependency.of(_annotation_in(wanted, parameter)):
+                yield name, dependency
+
+    def _code_for(self, wanted: Dependency) -> Dependency | None:
+        """The class to build for a type, or None if the tests have no fake for it."""
+        return self._fakes.find(wanted) or (wanted if wanted.is_real_code else None)
 
     def _build(self, wanted: Dependency | None, factory: Callable[..., Any], values: dict[str, Any]) -> Any:
         step = wanted or factory
@@ -90,7 +122,7 @@ class Wiring:
         for name, parameter in parameters_of(factory).items():
             if name in values:
                 continue
-            annotation = wanted.specialize(parameter.annotation) if wanted else parameter.annotation
+            annotation = _annotation_in(wanted, parameter)
             dependency = Dependency.of(annotation)
             if dependency and self._must_replace_default(dependency, parameter):
                 arguments[name] = self.get(dependency)
@@ -117,6 +149,10 @@ class Wiring:
             raise MissingFake(message)
 
         return refusal_of(wanted.cls, refuse)
+
+
+def _annotation_in(owner: Dependency | None, parameter: Parameter) -> Any:
+    return owner.specialize(parameter.annotation) if owner else parameter.annotation
 
 
 def _how_to_write_fake_of(wanted: Dependency) -> str:
