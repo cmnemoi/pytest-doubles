@@ -45,6 +45,23 @@ def test_should_not_search_again_at_each_test(run: Run, kind: str) -> None:
     assert more_calls / 20 < 5_000
 
 
+def test_should_look_once_at_the_classes_that_a_test_file_imports(run: Run) -> None:
+    """A test file may import many classes of the project, and need many ports."""
+
+    def calls_for_each_import(ports: int) -> float:
+        def run_test(imported: int) -> None:
+            app = "from typing import Protocol\n"
+            app += "".join(f"class Port{i}(Protocol):\n    def call_{i}(self): ...\n" for i in range(ports))
+            app += "".join(f"class Imported{i}: ...\n" for i in range(imported))
+            asked = ", ".join(f"port_{i}: Port{i}" for i in range(ports))
+            run(f"def test_it({asked}): ...", app=app).assert_outcomes(passed=1)
+
+        run_test(0)
+        return (calls_made_by(lambda: run_test(100)) - calls_made_by(lambda: run_test(0))) / 100
+
+    assert calls_for_each_import(ports=10) - calls_for_each_import(ports=1) < 5
+
+
 def test_should_not_parse_the_files_that_have_nothing_to_do_with_the_test(
     run: Run, pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
 ) -> None:

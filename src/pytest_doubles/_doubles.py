@@ -70,8 +70,8 @@ class Doubles:
             return wanted
         candidates = self._visible_among(self.folders.heirs_of(wanted))
         if not candidates and is_protocol(wanted.cls):
-            lookalikes = implementations_among(classes_in(self.test_module), wanted)
-            candidates = self._visible_among([*self.folders.lookalikes_of(wanted), *lookalikes])
+            shared = self._visible_among(self.folders.lookalikes_of(wanted))
+            candidates = [*shared, *implementations_among(self._visible_in_test_module, wanted)]
         candidates = list(dict.fromkeys(candidates))
         written_in_test_file = [double for double in candidates if file_of(double.cls) == self.test_file]
         closest = _main_doubles_among(written_in_test_file or candidates)
@@ -82,6 +82,11 @@ class Doubles:
                 "or let the others inherit from the one to use by default."
             )
         return closest[0] if closest else None
+
+    @functools.cached_property
+    def _visible_in_test_module(self) -> list[type]:
+        """A test file mostly imports real code: leave it out once, not for each `Protocol`."""
+        return [cls for cls in classes_in(self.test_module) if self._is_visible(cls)]
 
     def _visible_among(self, doubles: list[Dependency]) -> list[Dependency]:
         return [double for double in doubles if self._is_visible(double.cls)]
