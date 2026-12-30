@@ -36,6 +36,18 @@ run = "uv run ruff format --check ."
 description = "Check the types"
 run = "uv run mypy"
 
+[tasks.docs]
+description = "Serve the website on http://localhost:8000 and reload it on save"
+run = "uv run --group docs zensical serve"
+
+[tasks."docs:build"]
+description = "Build the website in site/, and fail on a broken link"
+run = "uv run --group docs zensical build --clean --strict"
+
+[tasks."docs:example"]
+description = "Draw the image of the README again, from docs/assets/example.diff"
+run = "uv run python tools/draw_example.py"
+
 [tasks.check]
 description = "Run every check of the CI"
-depends = ["lint", "format:check", "typecheck", "test:coverage"]
+depends = ["lint", "format:check", "typecheck", "test:coverage", "docs:build"]

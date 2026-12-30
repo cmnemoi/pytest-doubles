@@ -1,0 +1,27 @@
+name: Bug report
+description: The plugin does something wrong, or its error message misled you
+labels: [bug]
+body:
+  - type: textarea
+    id: example
+    attributes:
+      label: Smallest example that shows the problem
+      description: The class under test, its fake, and the test.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened, and what you expected
+      description: Paste the pytest output, with its "pytest-doubles wiring" section.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Python, pytest and pytest-doubles
+      placeholder: Python 3.14, pytest 9.2, pytest-doubles 0.1.0
+    validations:
+      required: true

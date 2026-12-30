@@ -1,0 +1,45 @@
+[project]
+site_name = "pytest-doubles"
+site_description = "A pytest plugin that builds the object you want to test and passes it the fakes you wrote."
+site_url = "https://pytest-doubles.cmnemoi.com/"
+repo_url = "https://github.com/cmnemoi/pytest-doubles"
+repo_name = "cmnemoi/pytest-doubles"
+nav = [
+  { "Home" = "index.md" },
+  { "Get started" = "get-started.md" },
+  { "Change a fake" = "change-a-fake.md" },
+  { "Resolution" = "resolution.md" },
+  { "Comparison" = "comparison.md" },
+  { "API" = "api.md" },
+]
+
+[project.theme]
+features = [
+  "content.action.copy",
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.instant",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle = { icon = "lucide/sun", name = "Switch to dark mode" }
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle = { icon = "lucide/moon", name = "Switch to light mode" }
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["src"]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "numpy"
+show_source = false
+show_root_heading = true
+heading_level = 2
+
+[project.plugins.llmstxt]
+sections = { "Documentation" = ["*.md"] }

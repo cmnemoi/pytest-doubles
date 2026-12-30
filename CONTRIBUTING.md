@@ -1,0 +1,72 @@
+# Contributing
+
+Bug reports and pull requests are welcome. Before you write a new feature,
+[open an issue](https://github.com/cmnemoi/pytest-doubles/issues/new/choose) so
+that we agree on it first.
+
+## Set up
+
+Install [mise](https://mise.jdx.dev/getting-started.html), fork the repository,
+clone your fork, then run the tests:
+
+```console
+mise trust
+mise run test
+```
+
+mise installs Python and [uv](https://docs.astral.sh/uv/), and uv installs the
+Python packages. `mise tasks` lists the other commands.
+
+## Make a change
+
+Start with a test that fails, then write the code that makes it pass.
+
+| File | What it tests |
+|---|---|
+| `tests/test_usage.py` | the plugin on the small application of `examples/shop` |
+| `tests/test_plugin.py` | error messages, reports, and life with other fixtures |
+| `tests/test_protocols.py` | fakes that do not inherit from their `Protocol` |
+| `tests/test_documentation.py` | the projects shown on the website |
+
+## Before you push
+
+CI requires these checks to pass, with 100% coverage:
+
+```console
+mise run format
+mise run check
+```
+
+## Change the documentation
+
+The pages are in `docs/`. This command serves the website on your machine and
+reloads it when you save:
+
+```console
+mise run docs
+```
+
+The tests run each code block that has a `title`.
+
+The image of the README comes from `docs/assets/example.diff`. After you change
+this file, draw the image again:
+
+```console
+mise run docs:example
+```
+
+## Write the commit message
+
+Follow [Conventional Commits](https://www.conventionalcommits.org/). The type
+decides what happens once your change is on `main`:
+
+| Type | Effect |
+|---|---|
+| `fix:` | releases a patch version |
+| `feat:` | releases a minor version |
+| `docs:`, `test:`, `refactor:`, `ci:`, `chore:` | no release |
+
+## Open a pull request
+
+Keep one change per pull request, and say what it fixes or adds. The version
+number and the changelog update themselves at release time.

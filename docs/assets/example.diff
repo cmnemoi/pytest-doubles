@@ -1,0 +1,10 @@
+-def test_welcomes_a_new_user():
+-    clock = FakeClock()
+-    mailer = FakeMailer()
+-    welcome = Welcome(clock)
+-    sign_up = SignUp(welcome, mailer)
+-
++def test_welcomes_a_new_user(sign_up: SignUp, mailer: FakeMailer):
+     sign_up.execute("ada")
+
+     assert mailer.sent == [("ada", "Welcome, class of 2024")]
