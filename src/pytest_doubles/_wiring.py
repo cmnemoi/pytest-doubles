@@ -81,7 +81,7 @@ class Wiring:
     def _instance_of(self, code: Dependency | None, wanted: Dependency, build: Callable[[Dependency], Any]) -> Any:
         chosen = code or wanted
         if chosen not in self.instances:
-            self.instances[chosen] = build(code) if code else self._dummy_of(wanted, _no_double_for(wanted))
+            self.instances[chosen] = build(code) if code else self._dummy_of(wanted, self._no_double_for(wanted))
         return self.instances[chosen]
 
     def _build_code(self, code: Dependency) -> Any:
@@ -172,6 +172,13 @@ class Wiring:
         except AmbiguousDouble:
             return True
 
+    def _no_double_for(self, wanted: Dependency) -> MissingDouble:
+        failed = self._doubles.folders.failed_imports_for(wanted)
+        return MissingDouble(
+            f"{wanted} has no test double. {_how_to_write_double_of(wanted)} in your tests, or give one with a fixture."
+            + "".join(f"\n{file} may hold one, but its import fails: {reason}" for file, reason in failed.items())
+        )
+
     def _dummy_of(self, wanted: Dependency, reason: DoublesError) -> Any:
         def refuse(member: str) -> NoReturn:
             message = f"{wanted.cls.__name__}.{member} was used, but {reason}"
@@ -183,12 +190,6 @@ class Wiring:
 
 def _annotation_in(owner: Dependency | None, parameter: Parameter) -> Any:
     return owner.specialize(parameter.annotation) if owner else parameter.annotation
-
-
-def _no_double_for(wanted: Dependency) -> MissingDouble:
-    return MissingDouble(
-        f"{wanted} has no test double. {_how_to_write_double_of(wanted)} in your tests, or give one with a fixture."
-    )
 
 
 def _how_to_write_double_of(wanted: Dependency) -> str:

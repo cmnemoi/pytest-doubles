@@ -52,13 +52,13 @@ def test_should_not_parse_the_files_that_have_nothing_to_do_with_the_test(
     others.joinpath("test_other.py").write_text('"""Tests."""\ndef test_other(): ...')
     others.joinpath("helpers.py").write_text("class Helper:\n    def help(self): ...")
     parsed = []
-    parse = _sources._parse
+    parse = _sources.parse
 
     def spy(file: Path) -> ast.Module:
         parsed.append(file.name)
         return parse(file)
 
-    monkeypatch.setattr(_sources, "_parse", spy)
+    monkeypatch.setattr(_sources, "parse", spy)
     app, fakes = PORTS["protocol"]
 
     result = run("def test_it(clock: Clock): ...", app=f"from typing import Protocol\n{app}", fakes=f"{fakes} ...")

@@ -18,6 +18,7 @@ class DoubleFolders:
 
     def __init__(self, roots: tuple[Path, ...]):
         self._roots = roots
+        self._failed_imports: dict[Dependency, dict[Path, str]] = {}
         self.heirs_of = functools.cache(self._heirs_of)
         self.lookalikes_of = functools.cache(self._lookalikes_of)
         self.holds = functools.cache(self._holds)
@@ -35,11 +36,15 @@ class DoubleFolders:
     def _lookalikes_of(self, wanted: Dependency) -> list[Dependency]:
         """Those of the files made for doubles. Each test file also sees its own."""
         members = members_of(wanted.cls)
-        import_lookalikes_of(members, self._roots)
+        self._failed_imports[wanted] = import_lookalikes_of(members, self._roots)
         modules = [module for module in list(sys.modules.values()) if self._holds_doubles(_file_of_module(module))]
         classes = [cls for module in modules for cls in self._classes_in(module)]
         # Comparing names is fast, and leaves few signatures to compare.
         return implementations_among([cls for cls in classes if names_of(cls).issuperset(members)], wanted)
+
+    def failed_imports_for(self, wanted: Dependency) -> dict[Path, str]:
+        """The files that may hold a double, with the reason why Python cannot import them."""
+        return self._failed_imports.get(wanted, {})
 
     def _is_double_file(self, file: str | None) -> bool:
         if file is None or not self.holds(resolved(file)):

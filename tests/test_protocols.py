@@ -180,3 +180,19 @@ def test_should_not_take_a_protocol_of_the_tests_for_its_own_double(run: Run) ->
     )
     result = run("from checks.ports import *\ndef test_it(shop: Shop): shop.finder.find()", ports=ports)
     result.stdout.fnmatch_lines(["*Finder.find was used, but Finder has no test double*"])
+
+
+@pytest.mark.parametrize(
+    ("line", "error"),
+    [("raise OSError('no')", "OSError"), ("pytest.skip('no', allow_module_level=True)", "Skipped")],
+)
+def test_should_ignore_the_files_that_cannot_be_imported(run: Run, line: str, error: str) -> None:
+    other = f"{line}\nclass Other:\n    def find(self, name): ..."
+    test = "def test_it(service: Service): assert service.users.find('ada')"
+
+    run(test, app=APP, fakes=USERS, first=other, second=other).assert_outcomes(passed=1)
+    result = run(test, app=APP, fakes="", first=other, second=other)
+
+    result.assert_outcomes(failed=1)
+    reason = f"may hold one, but its import fails: {error}: no"
+    result.stdout.fnmatch_lines([f"*first.py {reason}", f"*second.py {reason}"])
