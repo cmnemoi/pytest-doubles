@@ -122,7 +122,10 @@ def _provider_of(argument: str) -> Callable[[pytest.FixtureRequest], Any]:
         arguments = request.config.stash[_ARGUMENTS]
         wanted = test.asked.get(argument) or arguments.visible_from(request.node.path.resolve(), argument)
         test.being_provided.add(argument)
-        return test.wiring.get(wanted)
+        try:
+            return test.wiring.get(wanted)
+        finally:
+            test.being_provided.remove(argument)
 
     return provide
 

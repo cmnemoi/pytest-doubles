@@ -1,6 +1,7 @@
 """What users see: messages, reports, and how pytest-doubles lives with other fixtures."""
 
 import sys
+from itertools import permutations
 
 import pytest
 
@@ -123,6 +124,13 @@ def test_should_ask_for_the_type_of_an_argument_without_annotation(run: Run) -> 
 
     result.assert_outcomes(passed=1, errors=1)
     result.stdout.fnmatch_lines(["*Nothing gives the type of `port`. Annotate it in the test signature.*"])
+
+
+@pytest.mark.parametrize("arguments", list(permutations(["service: Service", "variant: Variant", "outer: Outer"])))
+def test_should_not_depend_on_the_order_of_the_arguments(run: Run, arguments: tuple[str, ...]) -> None:
+    test = "from checks.fakes import Variant\nclass Outer:\n    def __init__(self, port: Port): self.port = port\n"
+    test += f"def test_it({', '.join(arguments)}): assert service.port is variant and outer.port is variant"
+    run(test, fakes=fake("Main") + fake("Variant", parent="Main")).assert_outcomes(passed=1)
 
 
 def test_should_ask_to_choose_between_two_given_objects(run: Run) -> None:

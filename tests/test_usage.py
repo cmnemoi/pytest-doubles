@@ -113,6 +113,10 @@ def test_should_call_a_function_with_its_dependencies(wire: Wire, sign_up: SignU
     assert wire(create_app, debug=True) == {"sign_up": sign_up, "debug": True}
 
 
+def test_should_call_a_class_with_the_fake_asked_in_the_signature(wire: Wire, mailer: BrokenMailer) -> None:
+    assert wire(SignUp).mailer is mailer
+
+
 def test_should_see_through_annotated(wire: Wire, clock: FakeClock) -> None:
     def read(source: Annotated[Clock, "main"]) -> Clock:
         return source
