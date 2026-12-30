@@ -512,3 +512,12 @@ def test_it(host: Host): host.client.fetch()
 
     result.assert_outcomes(failed=1)
     result.stdout.fnmatch_lines(["*Client.fetch was used, but Client has no test double*"])
+
+
+def test_should_not_wake_up_the_lazy_objects_of_a_file(run: Run) -> None:
+    """The `settings` of Django read their configuration as soon as `isinstance` looks at them."""
+    app = "from typing import Protocol\nclass Lazy:\n    @property\n    def __class__(self): raise OSError\n"
+    app += "settings = Lazy()\nclass Port(Protocol):\n    def call(self): ..."
+    fakes = "class Fake:\n    def call(self): return 'A'"
+    test = "def test_it(port: Port): assert port.call() == 'A'"
+    run(test, app=app, fakes=fakes, conftest="").assert_outcomes(passed=1)

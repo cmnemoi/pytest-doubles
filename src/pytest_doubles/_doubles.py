@@ -1,14 +1,17 @@
 import functools
 import inspect
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import ModuleType
+from typing import Any, TypeVar
 
 from pytest_doubles._dependency import Dependency, file_of, resolved
 from pytest_doubles._errors import AmbiguousDouble
 from pytest_doubles._protocols import is_protocol, members_of, names_of
 from pytest_doubles._sources import holds_tests, import_heirs_of, import_lookalikes_of
+
+Instance = TypeVar("Instance")
 
 
 class DoubleFolders:
@@ -100,7 +103,12 @@ def implementations_among(classes: list[type], wanted: Dependency) -> list[Depen
 
 
 def classes_in(module: ModuleType) -> list[type]:
-    return [value for value in vars(module).values() if isinstance(value, type)]
+    return instances_among(vars(module).values(), type)
+
+
+def instances_among(values: Iterable[Any], cls: type[Instance]) -> list[Instance]:
+    """`isinstance` would wake up the lazy objects, such as the settings of Django."""
+    return [value for value in values if issubclass(type(value), cls)]
 
 
 def _file_of_module(module: ModuleType) -> str | None:

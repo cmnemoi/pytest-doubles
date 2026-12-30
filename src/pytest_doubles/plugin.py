@@ -5,13 +5,13 @@ import types
 from collections.abc import Callable, Generator, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 import pytest
 
 from pytest_doubles._annotations import hints_of
 from pytest_doubles._dependency import Dependency, resolved
-from pytest_doubles._doubles import DoubleFolders
+from pytest_doubles._doubles import DoubleFolders, instances_among
 from pytest_doubles._errors import AmbiguousDouble, DoublesError
 from pytest_doubles._mocks import A_MOCK, is_mock, mock_of
 from pytest_doubles._wiring import Wire, Wiring
@@ -59,7 +59,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_plugin_registered(plugin: object, manager: pytest.PytestPluginManager) -> None:
-    if isinstance(plugin, types.ModuleType) and _is_conftest(plugin):
+    if _is_conftest(plugin):
         _conftests_waiting.append(plugin)
 
 
@@ -74,14 +74,14 @@ def pytest_pycollect_makeitem(collector: pytest.Module | pytest.Class, name: str
     if _SCANNED not in collector.stash:
         collector.stash[_SCANNED] = True
         _read_fixtures(collector, dict(vars(collector.obj)), resolved(collector.path))
-    if inspect.isfunction(obj) and collector.funcnamefilter(name):
+    if collector.funcnamefilter(name) and inspect.isfunction(obj):
         for argument in _asked_by(obj):
             _register(collector, argument)
 
 
 def _read_fixtures(collector: pytest.Collector, namespace: dict[str, Any], file: Path) -> None:
     arguments = collector.config.stash[_ARGUMENTS].by_name
-    for fixture in [value for value in namespace.values() if isinstance(value, _FIXTURE)]:
+    for fixture in instances_among(namespace.values(), _FIXTURE):
         for argument, wanted in _asked_by(inspect.unwrap(fixture)).items():
             arguments.setdefault(argument, {})[file] = wanted
             _register(collector, argument)
@@ -101,10 +101,10 @@ def _register(collector: pytest.Collector, argument: str) -> None:
 def _fixtures_of_plugins(manager: pytest.PytestPluginManager) -> set[str]:
     plugins = [plugin for plugin in manager.get_plugins() if not _is_conftest(plugin)]
     values = [inspect.getattr_static(plugin, name, None) for plugin in plugins for name in dir(plugin)]
-    return {value.name for value in values if isinstance(value, _FIXTURE)}
+    return {fixture.name for fixture in instances_among(values, _FIXTURE)}
 
 
-def _is_conftest(plugin: object) -> bool:
+def _is_conftest(plugin: object) -> TypeGuard[types.ModuleType]:
     return isinstance(plugin, types.ModuleType) and Path(str(plugin.__file__)).name == "conftest.py"
 
 
