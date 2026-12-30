@@ -16,6 +16,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      id-token: write
       security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -25,3 +26,5 @@ jobs:
         with:
           # GitHub shows these reports for public repositories only.
           upload-sarif: ${{ !github.event.repository.private }}
+          # The badge of the README. It publishes the whole report, in a public log that keeps it.
+          score-push: ${{ !github.event.repository.private && github.ref == 'refs/heads/main' }}
