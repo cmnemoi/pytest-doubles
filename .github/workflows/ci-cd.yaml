@@ -1,0 +1,242 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Test against the latest pytest, and rebuild the website on a patched nginx.
+  schedule:
+    - cron: "0 5 * * 1"
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  # Never stop a release halfway.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build the package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      # Until the first tag, every commit calls for a release: 0.0.0 means that none of them is a feature or a fix.
+      is-new-version: ${{ steps.next-version.outputs.released == 'true' && steps.next-version.outputs.version != '0.0.0' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - name: Write the next version, if the commits call for one
+        id: next-version
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: unused
+        run: uv run --locked --only-group release semantic-release version --no-commit --no-tag --no-changelog
+      - run: uv build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: mise run install
+      - run: mise run format:check
+      - run: mise run lint
+      - run: mise run typecheck
+
+  test:
+    name: Test the package (Python ${{ matrix.python }}, pytest ${{ matrix.pytest }})
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        pytest: ["9.1.*", "9.*"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - run: uv sync --locked --no-install-project --python ${{ matrix.python }}
+      - run: uv pip install dist/*.whl "pytest==${{ matrix.pytest }}"
+      - run: uv run --no-sync pytest
+
+  coverage:
+    name: Measure the coverage
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: mise run install
+      - run: mise run test:coverage
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        # An outage of Codecov must not block a release.
+        continue-on-error: true
+        with:
+          files: coverage.xml
+          use_oidc: true
+
+  build-docs:
+    name: Build the documentation
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: mise run install
+      - run: mise run docs:build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site
+          if-no-files-found: error
+
+  release:
+    name: Tag the release
+    needs: [build, lint, test, coverage, build-docs]
+    # Nothing leaves a private repository.
+    if: github.event_name == 'push' && needs.build.outputs.is-new-version == 'true' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # The release commit is pushed with these credentials.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref_name }}
+      - name: Go back to the tested commit
+        run: git reset --hard "$GITHUB_SHA"
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Commit the version and the changelog, tag, and create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run --locked --only-group release semantic-release --strict version
+          uv run --only-group release semantic-release publish
+
+  publish:
+    name: Publish to PyPI
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pytest-doubles/
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@aef6c9b6e301dc803e1bc9133e9ce67ae9b0906b # v1.14.3
+
+  push-website:
+    name: Push the website image
+    needs: [lint, test, coverage, build-docs, publish]
+    # Also runs when there was nothing to release, but not when a job failed.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !failure() && !cancelled()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: website/Dockerfile
+          pull: true
+          push: true
+          tags: |
+            ghcr.io/cmnemoi/pytest-doubles-docs:${{ github.sha }}
+            ghcr.io/cmnemoi/pytest-doubles-docs:main
+
+  deploy-website:
+    name: Deploy the website
+    needs: push-website
+    # The website stays offline until the repository knows its server.
+    if: vars.VPS_HOST != '' && !failure() && !cancelled() && needs.push-website.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    environment:
+      name: website
+      url: https://pytest-doubles.cmnemoi.com/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
+        with:
+          host: ${{ vars.VPS_HOST }}
+          port: ${{ vars.VPS_PORT }}
+          username: ${{ vars.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: website/compose.prod.yaml
+          strip_components: 1
+          target: ~/www
+      - uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        with:
+          host: ${{ vars.VPS_HOST }}
+          port: ${{ vars.VPS_PORT }}
+          username: ${{ vars.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: IMAGE_TAG
+          script: |
+            set -euo pipefail
+            cd ~/www
+            docker compose -f compose.prod.yaml -f ~/compose.vps.yaml pull
+            docker compose -f compose.prod.yaml -f ~/compose.vps.yaml up -d --remove-orphans
+            docker image prune -f
+      - name: Check that the website answers
+        run: curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3 --output /dev/null https://pytest-doubles.cmnemoi.com/

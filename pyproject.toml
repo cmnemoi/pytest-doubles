@@ -40,6 +40,9 @@ dev = [
     "types-pygments>=2.21.0.20261216",
 ]
 docs = ["mkdocstrings-python>=2.0", "zensical>=0.1.8"]
+release = [
+    "python-semantic-release>=10.7",
+]
 
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15"]
@@ -66,6 +69,17 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.semantic_release]
+version_toml = ["pyproject.toml:project.version"]
+# Runs once the new version is written, before the release commit.
+build_command = "uv lock && git add uv.lock"
+commit_message = "chore(release): {version}"
+allow_zero_version = true
+major_on_zero = false
+
+[tool.semantic_release.changelog]
+exclude_commit_patterns = ['^(build|chore|ci|docs|refactor|style|test)(\(.+\))?: ']
 
 [tool.coverage.run]
 branch = true

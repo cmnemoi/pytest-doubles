@@ -1,0 +1,32 @@
+# Weekly dependency updates, grouped into one pull request per ecosystem.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    # Leave time to spot a compromised release.
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
+        patterns: ["*"]
+        # Major versions get their own pull request: one that breaks does not block the others.
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Leave time to spot a compromised release.
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /website
+    schedule:
+      interval: weekly
+    # Leave time to spot a compromised release.
+    cooldown:
+      default-days: 7
