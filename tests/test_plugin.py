@@ -86,6 +86,33 @@ def test_should_refuse_any_use_of_a_missing_fake(run: Run, use: str, member: str
     result.stdout.fnmatch_lines([f"*Port.{member} was used, but Port has no test double*"])
 
 
+@pytest.mark.parametrize("quotes", ['"""', "'''"])
+def test_should_find_the_doubles_of_a_file_that_quotes_a_test(run: Run, quotes: str) -> None:
+    fakes = f"{quotes}\ndef test_example(port): ...\n{quotes}\nclass FakePort(Port):\n    size = 1\n"
+    fakes += "    def call(self): ...\n    def __enter__(self): ..."
+
+    run("def test_it(service: Service): assert service.port.size == 1", fakes=fakes).assert_outcomes(passed=1)
+
+
+def test_should_ignore_the_doubles_of_a_file_that_quotes_a_test_and_holds_another(run: Run) -> None:
+    other = '"""\ndef test_example(port): ...\n"""\ndef test_other(): ...\n'
+    other += "class OtherPort(Port):\n    size = 1\n    def call(self): ...\n    def __enter__(self): ..."
+
+    result = run("def test_it(port: Port): port.call()", test_other=other)
+
+    result.assert_outcomes(passed=1, failed=1)
+    result.stdout.fnmatch_lines(["*Port has no test double*"])
+
+
+def test_should_follow_each_branch_of_heirs(run: Run) -> None:
+    middle = "class {0}Port(Port):\n    @abstractmethod\n    def close(self): ..."
+    fake = "from checks.a import FirstPort\nclass FakePort(FirstPort):\n    size = 1\n    def call(self): ...\n"
+    fake += "    def __enter__(self): ...\n    def close(self): ..."
+    files = {"a": middle.format("First"), "b": middle.format("Second"), "c": fake}
+
+    run("def test_it(port: Port): assert port.size == 1", **files).assert_outcomes(passed=1)
+
+
 def test_should_refuse_an_object_that_acts_as_a_method(run: Run) -> None:
     app = f"{APP}\nclass Shout:\n    def __call__(self): return 'real'\nclass Loud(Port):\n    shout = Shout()"
     result = run("def test_it(loud: Loud): loud.shout()", app=app)

@@ -1,3 +1,4 @@
+import sys
 from typing import Protocol
 
 import pytest
@@ -27,6 +28,15 @@ class Sealed(ABC):
     @abstractmethod
     def call(self): ...
 """
+
+
+@pytest.fixture(autouse=True)
+def forget_previous_tests() -> None:
+    """The plugin remembers what it reads. A test must not pass thanks to what another one made it read."""
+    modules = [module for name, module in sys.modules.items() if name.startswith("pytest_doubles.")]
+    for function in [value for module in modules for value in vars(module).values()]:
+        if hasattr(function, "cache_clear"):
+            function.cache_clear()
 
 
 class Run(Protocol):

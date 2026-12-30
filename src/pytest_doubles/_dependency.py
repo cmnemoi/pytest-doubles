@@ -1,6 +1,7 @@
 """What a constructor asks for: a class, and its type arguments if it is generic."""
 
 import enum
+import functools
 import sys
 import sysconfig
 import types
@@ -9,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pytest_doubles._annotations import written
+from pytest_doubles._annotations import CLASSES_KEPT, written
 from pytest_doubles._protocols import is_port, is_protocol, satisfies
 
 
@@ -62,6 +63,9 @@ class Dependency:
 
     def implemented_by(self, candidate: type) -> "Dependency | None":
         """The candidate as an answer to this dependency, or None if its type arguments are different ones."""
+        return _implementation_of(self, candidate)
+
+    def _implemented_by(self, candidate: type) -> "Dependency | None":
         offered = _arguments_for(candidate, self.cls)
         if offered is None:
             looks_right = is_protocol(self.cls) and satisfies(candidate, self.cls, self.specialize)
@@ -80,18 +84,29 @@ class Dependency:
         return implementation is not None and (not other.arguments or implementation.arguments in ((), other.arguments))
 
 
+@functools.lru_cache(maxsize=CLASSES_KEPT)
+def _implementation_of(wanted: Dependency, candidate: type) -> Dependency | None:
+    return wanted._implemented_by(candidate)
+
+
 _INSTALLED = {Path(sysconfig.get_path(kind)).resolve() for kind in ("purelib", "platlib", "stdlib")}
 # An environment may have several of these folders, for example with `uv run --with`.
 _LIBRARY_FOLDERS = {"site-packages", "dist-packages"}
 
 
+@functools.cache
 def _is_installed(file: Path) -> bool:
     return not _LIBRARY_FOLDERS.isdisjoint(file.parts) or any(file.is_relative_to(folder) for folder in _INSTALLED)
 
 
 def file_of(cls: type) -> Path | None:
     file = getattr(sys.modules.get(cls.__module__), "__file__", None)
-    return Path(file).resolve() if file else None
+    return resolved(file) if file else None
+
+
+@functools.cache
+def resolved(file: str | Path) -> Path:
+    return Path(file).resolve()
 
 
 def _is_plain_value(cls: type) -> bool:

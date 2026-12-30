@@ -1,12 +1,13 @@
 """Tells whether a class satisfies a `Protocol` without inheriting from it, as a type checker does."""
 
+import functools
 import inspect
 import types
 import typing
 from collections.abc import Callable
 from typing import Any
 
-from pytest_doubles._annotations import annotated_names_of, hints_of, signature_of
+from pytest_doubles._annotations import CLASSES_KEPT, annotated_names_of, hints_of, signature_of
 
 USED_BY_SYNTAX = frozenset(
     f"__{name}__"
@@ -30,9 +31,16 @@ def is_port(cls: type) -> bool:
     return inspect.isabstract(cls) or is_protocol(cls)
 
 
-def members_of(protocol: type) -> set[str]:
+@functools.lru_cache(maxsize=CLASSES_KEPT)
+def members_of(protocol: type) -> frozenset[str]:
     names = annotated_names_of(protocol).union(*map(vars, protocol.__mro__))
-    return {name for name in names if not name.startswith("_") or name in USED_BY_SYNTAX}
+    return frozenset(name for name in names if not name.startswith("_") or name in USED_BY_SYNTAX)
+
+
+@functools.lru_cache(maxsize=CLASSES_KEPT)
+def names_of(cls: type) -> frozenset[str]:
+    """What an instance of this class may have: methods, attributes, and what the constructor sets."""
+    return frozenset().union(dir(cls), annotated_names_of(cls), set_by_constructor(cls))
 
 
 def satisfies(candidate: type, protocol: type, specialize: Specialize) -> bool:

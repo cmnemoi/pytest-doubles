@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 
 from pytest_doubles._annotations import hints_of
-from pytest_doubles._dependency import Dependency
-from pytest_doubles._doubles import Doubles
+from pytest_doubles._dependency import Dependency, resolved
+from pytest_doubles._doubles import DoubleFolders
 from pytest_doubles._errors import AmbiguousDouble, DoublesError
 from pytest_doubles._mocks import A_MOCK, is_mock, mock_of
 from pytest_doubles._wiring import Wire, Wiring
@@ -46,6 +46,7 @@ _TEST_WIRING = pytest.StashKey[_TestWiring]()
 _ARGUMENTS = pytest.StashKey[_FixtureArguments]()
 _REGISTERED = pytest.StashKey[set[str]]()
 _SCANNED = pytest.StashKey[bool]()
+_FOLDERS = pytest.StashKey[DoubleFolders]()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -72,7 +73,7 @@ def pytest_pycollect_makeitem(collector: pytest.Module | pytest.Class, name: str
         _read_fixtures(collector, vars(conftest), Path(conftest.__file__ or "").resolve())
     if _SCANNED not in collector.stash:
         collector.stash[_SCANNED] = True
-        _read_fixtures(collector, dict(vars(collector.obj)), collector.path.resolve())
+        _read_fixtures(collector, dict(vars(collector.obj)), resolved(collector.path))
     if inspect.isfunction(obj) and collector.funcnamefilter(name):
         for argument in _asked_by(obj):
             _register(collector, argument)
@@ -155,7 +156,7 @@ def wire(request: pytest.FixtureRequest) -> Wire:
 def _wiring_of(request: pytest.FixtureRequest) -> _TestWiring:
     stash = request.node.stash
     if _TEST_WIRING not in stash:
-        doubles = Doubles(_double_folders(request.config), request.node.path.resolve())
+        doubles = _folders_of(request.config).seen_from(request.module)
         test = _TestWiring(Wiring(doubles, lambda wanted: _given(request, test, wanted)))
         stash[_TEST_WIRING] = test
         _read_signatures(request, test)
@@ -187,7 +188,7 @@ def _find_types_of_mocks(test: _TestWiring, factories: Iterable[Callable[..., An
 
 
 def _type_in_fixtures(request: pytest.FixtureRequest, argument: str) -> Dependency | None:
-    return request.config.stash[_ARGUMENTS].visible_from(request.node.path.resolve(), argument)
+    return request.config.stash[_ARGUMENTS].visible_from(resolved(request.node.path), argument)
 
 
 def _unknown_type_message(argument: str, is_mock: bool) -> str:
@@ -203,6 +204,12 @@ def _given(request: pytest.FixtureRequest, test: _TestWiring, wanted: Dependency
     """What the test receives, the code under test receives too."""
     names = [name for name, asked in test.asked.items() if wanted.accepts(asked) and name not in test.being_provided]
     return [request.getfixturevalue(name) for name in names]
+
+
+def _folders_of(config: pytest.Config) -> DoubleFolders:
+    if _FOLDERS not in config.stash:
+        config.stash[_FOLDERS] = DoubleFolders(_double_folders(config))
+    return config.stash[_FOLDERS]
 
 
 def _double_folders(config: pytest.Config) -> tuple[Path, ...]:

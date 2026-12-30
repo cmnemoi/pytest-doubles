@@ -1,6 +1,6 @@
 """What must hold for any application: Hypothesis writes applications, and looks for one that breaks the rule."""
 
-from pathlib import Path
+import sys
 from typing import Any
 
 import pytest
@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 from pytest_doubles import AmbiguousDouble, DoublesError, MissingDouble
 from pytest_doubles._dependency import Dependency
-from pytest_doubles._doubles import Doubles
+from pytest_doubles._doubles import DoubleFolders
 from pytest_doubles._protocols import satisfies
 from pytest_doubles._wiring import Wiring
 
@@ -48,7 +48,7 @@ def application(graph: Graph) -> list[type]:
 
 
 def new_wiring() -> Wiring:
-    return Wiring(Doubles(roots=(), test_file=Path(__file__).resolve()), given=lambda _: [])
+    return Wiring(DoubleFolders(roots=()).seen_from(sys.modules[__name__]), given=lambda _: [])
 
 
 @st.composite

@@ -1,29 +1,36 @@
-"""Finds which test files define the heirs of a class, without running them."""
+"""Finds which test files define the heirs of a class, without running them.
+
+A large project has thousands of test files: only those that mention the right name are parsed.
+"""
 
 import ast
 import functools
 import importlib
+import re
 import sys
-from collections import defaultdict
 from pathlib import Path
+
+_TEST = re.compile(rb"^[ \t]*(async[ \t]+)?def[ \t]+test", re.MULTILINE)
+_LONG_STRING_QUOTES = (b'"' * 3, b"'" * 3)
 
 
 def import_heirs_of(name: str, roots: tuple[Path, ...]) -> None:
     """Import only the files where a class inherits, directly or not, from a class of this name."""
-    heirs = _heirs_by_parent(roots)
     pending, seen = [name], set[str]()
     while pending:
         parent = pending.pop()
         if parent not in seen:
             seen.add(parent)
-            for heir, file in heirs[parent]:
-                _import_file(file)
-                pending.append(heir)
+            for file in _double_files_with([parent], roots):
+                heirs = [heir for heir, base in _inheritances_in(_parse(file)) if base == parent]
+                if heirs:
+                    _import_file(file)
+                    pending += heirs
 
 
-def import_lookalikes_of(members: set[str], roots: tuple[Path, ...]) -> None:
+def import_lookalikes_of(members: frozenset[str], roots: tuple[Path, ...]) -> None:
     """Import the files where a class defines a method with one of these names."""
-    for file in _double_files(roots):
+    for file in _double_files_with([f"def {member}" for member in members], roots):
         classes = [node for node in ast.walk(_parse(file)) if isinstance(node, ast.ClassDef)]
         if any(getattr(statement, "name", None) in members for node in classes for statement in node.body):
             _import_file(file)
@@ -32,24 +39,32 @@ def import_lookalikes_of(members: set[str], roots: tuple[Path, ...]) -> None:
 @functools.cache
 def holds_tests(file: Path) -> bool:
     """Whether a file defines tests. Its name is not enough: `test_doubles.py` may only hold doubles."""
-    nodes = ast.walk(_parse(file))
-    functions = [node for node in nodes if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
+    source = file.read_bytes()
+    first = _TEST.search(source)
+    if first is None:
+        return False
+    return not _is_quoted(source, first.start()) or _defines_test(_parse(file))
+
+
+def _is_quoted(source: bytes, position: int) -> bool:
+    """Whether this position seems to be in a long string, such as the example of a docstring."""
+    return any(source[:position].count(quotes) % 2 for quotes in _LONG_STRING_QUOTES)
+
+
+def _defines_test(tree: ast.Module) -> bool:
+    functions = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
     return any(function.name.startswith("test") for function in functions)
 
 
-@functools.cache
-def _heirs_by_parent(roots: tuple[Path, ...]) -> defaultdict[str, list[tuple[str, Path]]]:
-    heirs: defaultdict[str, list[tuple[str, Path]]] = defaultdict(list)
-    for file in _double_files(roots):
-        for heir, parent in _inheritances_in(_parse(file)):
-            heirs[parent].append((heir, file))
-    return heirs
+def _double_files_with(texts: list[str], roots: tuple[Path, ...]) -> list[Path]:
+    searched = [text.encode() for text in texts]
+    return [file for file, source in _double_files(roots).items() if any(text in source for text in searched)]
 
 
 @functools.cache
-def _double_files(roots: tuple[Path, ...]) -> list[Path]:
+def _double_files(roots: tuple[Path, ...]) -> dict[Path, bytes]:
     files = [file for root in roots for file in sorted(root.rglob("*.py"))]
-    return [file for file in files if file.name != "conftest.py" and not holds_tests(file)]
+    return {file: file.read_bytes() for file in files if file.name != "conftest.py" and not holds_tests(file)}
 
 
 def _inheritances_in(tree: ast.Module) -> list[tuple[str, str]]:
@@ -73,7 +88,7 @@ def _name_of(base: ast.expr) -> str | None:
 
 @functools.cache
 def _parse(file: Path) -> ast.Module:
-    return ast.parse(file.read_text(encoding="utf-8"))
+    return ast.parse(file.read_bytes())
 
 
 def _import_file(file: Path) -> None:

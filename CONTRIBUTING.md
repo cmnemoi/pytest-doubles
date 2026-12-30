@@ -35,6 +35,7 @@ as functions named `test_should_...`, without classes.
 | `tests/test_generics.py` | doubles of generic classes |
 | `tests/test_mocks.py` | tests that ask for a mock |
 | `tests/test_properties.py` | the rules that hold for any application, on applications written by [Hypothesis](https://hypothesis.works/) |
+| `tests/test_performance.py` | searches that must not run again at each test |
 | `tests/test_documentation.py` | the projects shown on the website |
 | `tests/test_mutants.py` | the check of the mutation tests |
 

@@ -85,6 +85,22 @@ def test_should_not_take_a_class_for_a_fake_by_mistake(run: Run, reason: str, fa
     )
 
 
+def test_should_find_a_fake_in_a_conftest_with_a_fixture_named_like_a_test(run: Run) -> None:
+    conftest = f"{USERS}\n@pytest.fixture\ndef test_client(): ..."
+    result = run("def test_it(service: Service): assert service.users.find('ada')", app=APP, conftest=conftest)
+    result.assert_outcomes(passed=1)
+
+
+def test_should_not_import_a_file_whose_functions_have_the_same_names(run: Run) -> None:
+    result = run(
+        "def test_it(service: Service): assert service.users.find('ada')",
+        app=APP,
+        fakes=USERS,
+        helpers="raise RuntimeError\ndef find(self, name): ...",
+    )
+    result.assert_outcomes(passed=1)
+
+
 def test_should_accept_untyped_fakes_and_wider_parameters(run: Run) -> None:
     fakes = "class F:\n def find(self, name) -> Admin | None: return 1\n def save(self, item: User | Order): ..."
     run("def test_it(users: Users): assert users.find('ada')", app=APP, fakes=fakes).assert_outcomes(passed=1)

@@ -10,11 +10,28 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+# Enough for the classes of a large project, without keeping all those that tests create on the fly.
+CLASSES_KEPT = 10_000
+
 
 def parameters_of(factory: Callable[..., Any]) -> dict[str, inspect.Parameter]:
     """The named parameters of a class or function, with their annotations resolved."""
     factory = typing.get_origin(factory) or factory
-    hints = hints_of(_annotated_function_of(factory))
+    constructor = _annotated_function_of(factory)
+    # A function may hold the objects of a test: do not keep it.
+    return (
+        _parameters_of_class(factory, constructor) if isinstance(factory, type) else _parameters(factory, constructor)
+    )
+
+
+@functools.lru_cache(maxsize=CLASSES_KEPT)
+def _parameters_of_class(cls: type, constructor: Callable[..., Any]) -> dict[str, inspect.Parameter]:
+    """The constructor is part of the key: a test may replace it."""
+    return _parameters(cls, constructor)
+
+
+def _parameters(factory: Callable[..., Any], annotated: Callable[..., Any]) -> dict[str, inspect.Parameter]:
+    hints = hints_of(annotated)
     return {
         name: parameter.replace(annotation=hints.get(name, parameter.annotation))
         for name, parameter in signature_of(factory).parameters.items()
