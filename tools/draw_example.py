@@ -1,12 +1,17 @@
 """Draws the example of the README: `docs/assets/example.diff` becomes `docs/assets/example.svg`."""
 
+import re
+from hashlib import sha256
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 from pygments.lexers import PythonLexer
 from pygments.styles import get_style_by_name
 
-ASSETS = Path(__file__).parent.parent / "docs" / "assets"
+ROOT = Path(__file__).parent.parent
+ASSETS = ROOT / "docs" / "assets"
+README = ROOT / "README.md"
+ADDRESS = "https://raw.githubusercontent.com/cmnemoi/pytest-doubles/main/docs/assets/example.svg"
 TITLE = "tests/test_cancel_twice.py"
 
 FONT_SIZE = 15
@@ -21,6 +26,11 @@ STYLE = get_style_by_name("github-dark")
 ROW_COLORS = {"-": "#f8514930", "+": "#3fb95030"}
 SIGN_COLORS = {"-": "#ff7b72", "+": "#56d364"}
 WINDOW_BUTTONS = ["#ff5f56", "#ffbd2e", "#27c93f"]
+
+
+def address_of(image: str) -> str:
+    """Changes with the image, because GitHub, PyPI and browsers keep a copy of each address."""
+    return f"{ADDRESS}?v={sha256(image.encode()).hexdigest()[:8]}"
 
 
 def draw(diff: str) -> str:
@@ -86,4 +96,7 @@ def _highlighted(code: str, baseline: int) -> list[str]:
 
 if __name__ == "__main__":
     example = (ASSETS / "example.diff").read_text(encoding="utf-8")
-    (ASSETS / "example.svg").write_text(draw(example), encoding="utf-8")
+    image = draw(example)
+    (ASSETS / "example.svg").write_text(image, encoding="utf-8")
+    readme = README.read_text(encoding="utf-8")
+    README.write_text(re.sub(re.escape(ADDRESS) + r"[^)]*", address_of(image), readme), encoding="utf-8")

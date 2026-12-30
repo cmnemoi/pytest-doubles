@@ -16,7 +16,7 @@
 A [pytest](https://docs.pytest.org/) plugin that builds the object you want to
 test and passes it your test doubles.
 
-![A test before and after the plugin. Before, it creates the orders, the payments, the carrier, the mailer, the clock and the refund policy by hand. After, it asks for the cancellation and the orders in its signature.](https://github.com/cmnemoi/pytest-doubles/raw/main/docs/assets/example.svg)
+![A test before and after the plugin. Before, it creates the orders, the payments, the carrier, the mailer, the clock and the refund policy by hand. After, it asks for the cancellation and the orders in its signature.](https://raw.githubusercontent.com/cmnemoi/pytest-doubles/main/docs/assets/example.svg?v=37bfc2a4)
 
 - Add a dependency to `CancelOrder` tomorrow, and this test stays as it is.
 - You only mention what the test is about. The plugin passes your fakes for the

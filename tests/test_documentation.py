@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.draw_example import draw
+from tools.draw_example import address_of, draw
 
 ROOT = Path(__file__).parent.parent
 TITLED_BLOCK = re.compile(r'^```\w+ title="(?P<file>[^"]+)"\n(?P<content>.*?)^```$', re.DOTALL | re.MULTILINE)
@@ -62,6 +62,14 @@ def test_should_draw_the_example_as_it_is_written() -> None:
     diff, image = [(ROOT / f"docs/assets/example.{kind}").read_text(encoding="utf-8") for kind in ("diff", "svg")]
 
     assert draw(diff) == image, "run `mise run docs:example`"
+
+
+def test_should_give_the_image_a_new_address_when_it_changes() -> None:
+    image = (ROOT / "docs/assets/example.svg").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert address_of(image) != address_of(image + " ")
+    assert address_of(image) in readme, "run `mise run docs:example`"
 
 
 def side_of_the_diff(side: str) -> str:
